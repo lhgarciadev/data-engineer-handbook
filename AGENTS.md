@@ -58,3 +58,7 @@ survive goes in a `.sql` file.
 5. **Run the final query on the real data too,** and say in the PR what was checked and how many rows were wrong.
 6. **Done means `make check` passes.** Then run `/mattpocock-skills:code-review main` and say in the PR what it found.
 7. **A person merges.**
+8. **`docs/kit-needs.md` is read when a module starts and updated when it ends.** Before starting, confirm its forecast and
+   propose what to add. When something is missing or fails twice, add a row without being asked. A finding that helps other
+   projects is proposed as an anonymous issue for the kit, `lhgarciadev/claude-skills`, created only after a person
+   approves it.
