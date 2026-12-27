@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Fast checks: secrets in the lines that are added, format and lint.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+git diff --cached | sed -n '/^+/p' | mise exec -- betterleaks stdin --redact
+make --no-print-directory lint

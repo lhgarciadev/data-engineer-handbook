@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "git-guard": {
+      "commit": "a78391b156d004e6b0e3bce0b2fea1e495f13056",
+      "computedHash": "27fcd0ba58edfc60036a0c1a71c300a27382486a0df9147e7ee588ec0fb9c53e",
+      "skillPath": "git-guard/SKILL.md",
+      "source": "lhgarciadev/claude-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

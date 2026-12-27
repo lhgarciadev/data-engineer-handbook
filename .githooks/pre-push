@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Only to this fork, and main only changes through a PR. Then, secrets in what is pushed and every gate.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+case "${2:-}" in
+  *[/:]lhgarciadev/data-engineer-handbook | *[/:]lhgarciadev/data-engineer-handbook.git) ;;
+  *)
+    echo "pre-push: only lhgarciadev/data-engineer-handbook accepts pushes, not ${2:-an unknown remote}." >&2
+    exit 1
+    ;;
+esac
+while read -r _ local_sha remote_ref _; do
+  if [ "$remote_ref" = refs/heads/main ]; then
+    echo "pre-push: main only changes through a PR. Push a branch and open one." >&2
+    exit 1
+  fi
+  # All zeros: the push deletes the branch, so there is nothing to scan.
+  if [[ ! "$local_sha" =~ ^0+$ ]]; then
+    mise exec -- betterleaks git --redact --revision="origin/main..$local_sha" . </dev/null
+  fi
+done
+make --no-print-directory check
