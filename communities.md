@@ -3,7 +3,7 @@
 - [EcZachly Data Engineering Discord](https://discord.gg/JGumAXncAK)
 - [AdalFlow Discord (LLM Library)](https://discord.com/invite/ezzszrRZvT)
 - [Chip Huyen MLOps Discord](https://discord.gg/dzh728c5t3)
-- [Data Engineer Things Community](https://www.dataengineerthings.org/aboutus/)
+- [Data Engineer Things Community](https://www.dataengineerthings.org/)
 - [DBT Community](https://www.getdbt.com/community/join-the-community/)
 - [r/dataengineering](https://www.reddit.com/r/dataengineering)
 - [Microsoft Fabric Community](https://community.fabric.microsoft.com/)
@@ -11,3 +11,4 @@
 - [r/databricks](https://www.reddit.com/r/databricks/)
 - [Data Talks Club Slack](https://datatalks.club/slack)
 - [Data Engineering Wiki](https://dataengineering.wiki/)
+- [DataHub 数据社区](https://datahub.ac.cn/data-navigation/) - Beijing-based data & AI practitioner community (founded 2018) with a curated directory of data platforms, open datasets and data tools across 12 categories. Not affiliated with the US company DataHub (Acryl Data).
