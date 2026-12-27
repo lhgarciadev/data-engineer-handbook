@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Fast checks: secrets in the lines that are added, format and lint.
+# Fast checks: secrets in what is staged, without the lines it deletes, format and lint.
+# The lint reads the files on disk, not what is staged.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-git diff --cached | sed -n '/^+/p' | mise exec -- betterleaks stdin --redact
+git diff --cached --no-color --no-ext-diff | sed '/^-/d' | mise exec -- betterleaks stdin --redact
 make --no-print-directory lint
