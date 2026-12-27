@@ -41,6 +41,9 @@ the order of `season_stats`. Do not use it.
 
 ## Commands
 
+**Start Claude at the root of the repo.** Started in a subfolder, such as the one of the module, it does not load
+`git-guard`, and destructive git commands are not blocked.
+
 - `make setup`: once per clone. Installs the tools, turns on the git hooks and points `gh` at this fork.
 - `make db`: starts the course database and waits for it. Needs Docker.
 - `make check`: every gate. The pre-push hook runs it.
