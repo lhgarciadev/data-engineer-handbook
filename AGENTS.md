@@ -19,10 +19,11 @@ Claude is the senior half of the pair. The goal is to finish the work and unders
 
 ## The fork
 
-- **Course files are not edited.** Own work goes in `solutions/`, so merging `upstream/main` stays free of conflicts.
-- **Nothing goes to upstream.** PRs target `lhgarciadev/data-engineer-handbook`: pass `--repo` with that name to
-  `gh pr create`. In a new clone, run `gh repo set-default lhgarciadev/data-engineer-handbook` first, because `gh` can
-  choose upstream. Issues are off here; do not open them there.
+- **Course files are not edited,** except the root `.gitignore`. Own work goes in `solutions/`, so merging `upstream/main`
+  stays free of conflicts.
+- **Nothing goes to upstream.** The pre-push hook refuses any other repo. PRs and issues have no such control: pass
+  `--repo lhgarciadev/data-engineer-handbook` to `gh pr create`, and do not open issues, which are off here. `make setup`
+  sets this fork as the default of `gh`, which can otherwise choose upstream.
 - **`main` changes through a PR.** To bring in the course's updates, use *Sync fork* on GitHub.
 
 ## The module
@@ -32,15 +33,15 @@ Claude is the senior half of the pair. The goal is to finish the work and unders
 | 1. Cumulative table | `players.sql`, `pipeline_query.sql` | The insert does not fill `years_since_last_active`, so it fails |
 | 2. Full SCD type 2 | `scd_generation_query.sql`, `players_scd_table.sql` | The query ignores changes of `is_active` |
 | 3. Incremental SCD | `incremental_scd_query.sql` | Missing `;` after the type. It reads `players_scd` and `end_season`; the table is `players_scd_table`, with `end_date` |
-| 4. Homework | `../homework/homework.md` | 8,508 of 9,447 actors have years without films |
-| 5. Graph | `graph_ddls.sql` and the vertex and edge queries | Not reviewed yet |
+| 4. Homework | `../homework/homework.md` | 8,508 of 9,447 actors have a gap between their first and last film. Up to 2021, the last year of the data, 9,406 have some year without films |
+| 5. Graph | `graph_ddls.sql` and the vertex and edge queries | `player_player_edges.sql` ends after its CTEs, without a final `SELECT`. The rest is not reviewed yet |
 
 `sql/load_players_table_day2.sql` runs without errors but stores games played (`gp`) as points: its `ROW` does not follow
 the order of `season_stats`. Do not use it.
 
 ## Commands
 
-- `make setup`: once per clone. Installs the tools and turns on the git hooks.
+- `make setup`: once per clone. Installs the tools, turns on the git hooks and points `gh` at this fork.
 - `make db`: starts the course database and waits for it. Needs Docker.
 - `make check`: every gate. The pre-push hook runs it.
 - `make format`: formats the SQL and the Python.

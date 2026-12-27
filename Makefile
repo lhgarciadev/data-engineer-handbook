@@ -12,6 +12,7 @@ setup: ## Install the tools and turn on the git hooks
 	mise install
 	uv sync --locked
 	git config core.hooksPath .githooks
+	gh repo set-default lhgarciadev/data-engineer-handbook
 
 db: ## Start the course database and wait for it
 	@test -f $(MODULE)/.env || cp $(MODULE)/example.env $(MODULE)/.env
@@ -25,8 +26,8 @@ check: ## Run every gate, in parallel
 
 format: ## Format the SQL and the Python
 	$(UV) ruff format solutions
-	$(UV) ruff check --fix solutions
 	$(UV) sqlfluff fix solutions
+	$(UV) ruff check --fix solutions
 
 lint: lint-python lint-sql
 
