@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Fast checks: secrets in what is staged, format and lint.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+git diff --cached | mise exec -- betterleaks stdin --redact
+make --no-print-directory lint

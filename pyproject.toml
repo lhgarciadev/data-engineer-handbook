@@ -1,0 +1,25 @@
+[project]
+name = "handbook-solutions"
+version = "0.1.0"
+description = "Tools and tests for the solutions in this fork"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["psycopg[binary]", "pytest", "ruff", "sqlfluff"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["solutions"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.sqlfluff.core]
+dialect = "postgres"
+max_line_length = 120

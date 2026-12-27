@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "python3 .agents/skills/git-guard/scripts/git-guard.py",
+        "failClosed": true
+      }
+    ]
+  }
+}

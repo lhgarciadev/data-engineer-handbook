@@ -1,2 +1,11 @@
 .idea/
 .DS_Store
+
+# Python and local agent state
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env
+.claude/settings.local.json
+.remember/

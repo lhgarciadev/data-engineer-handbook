@@ -1,0 +1,4 @@
+# Versions of the tools that no package manager fixes. Install them with `mise install`.
+[tools]
+betterleaks = "2.0.3" # version 2 changed its commands: read its notes before moving to another major
+shellcheck = "0.12.0"
