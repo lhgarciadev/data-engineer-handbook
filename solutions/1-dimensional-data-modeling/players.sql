@@ -1,6 +1,7 @@
 -- Grain: one row per player and season, from the player's first season on, whether they played or not.
 -- The source has no player id, and at least 10 names belong to two people, such as Patrick Ewing, father and son.
 -- player_id joins name, draft year and college, which tells those apart. Known limits:
+-- two people who share all three are merged, and no test can see it if their ages are close;
 -- if the source corrects one of the three for some seasons only, that person splits in two;
 -- if two people with one name play the same season, the source keeps only one of them.
 

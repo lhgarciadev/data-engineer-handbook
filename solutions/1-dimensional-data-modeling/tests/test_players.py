@@ -148,6 +148,37 @@ def test_a_skipped_season_is_refused(players: psycopg.Connection) -> None:
         players.execute("CALL load_players(1998)")
 
 
+def test_a_skipped_season_is_refused_when_the_source_lost_the_old_ones(players: psycopg.Connection) -> None:
+    players.execute("CREATE TABLE player_seasons AS SELECT * FROM public.player_seasons")
+    players.execute("CALL load_players(1996)")
+    players.execute("DELETE FROM player_seasons WHERE season < 1998")
+    with pytest.raises(psycopg.errors.RaiseException, match="load season 1997 before season 1998"):
+        players.execute("CALL load_players(1998)")
+
+
+def test_a_player_without_a_full_identity_is_refused(players: psycopg.Connection) -> None:
+    players.execute("CREATE TABLE player_seasons AS SELECT * FROM public.player_seasons WHERE season = 1996")
+    players.execute("UPDATE player_seasons SET college = NULL WHERE player_name = 'Michael Jordan'")
+    with pytest.raises(psycopg.errors.NotNullViolation, match="player_id"):
+        players.execute("CALL load_players(1996)")
+
+
+def test_a_repeated_player_in_a_season_is_refused(players: psycopg.Connection) -> None:
+    players.execute("CREATE TABLE player_seasons AS SELECT * FROM public.player_seasons WHERE season = 1996")
+    players.execute("INSERT INTO player_seasons SELECT * FROM player_seasons WHERE player_name = 'Michael Jordan'")
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        players.execute("CALL load_players(1996)")
+
+
+def test_the_backfill_reaches_the_last_season_of_the_source(players: psycopg.Connection) -> None:
+    players.execute("CREATE TABLE player_seasons AS SELECT * FROM public.player_seasons WHERE season >= 2021")
+    players.execute(
+        "INSERT INTO player_seasons (player_name, draft_year, college, season) VALUES ('New', '2023', 'X', 2023)"
+    )
+    players.execute((SOLUTION / "backfill_players.sql").read_text())
+    assert players.execute("SELECT min(current_season), max(current_season) FROM players").fetchone() == (2021, 2023)
+
+
 def test_a_season_without_data_is_refused(all_seasons: psycopg.Connection) -> None:
     with pytest.raises(psycopg.errors.RaiseException, match="no rows for season 2023"):
         all_seasons.execute("CALL load_players(2023)")

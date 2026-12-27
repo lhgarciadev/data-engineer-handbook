@@ -6,11 +6,11 @@ LANGUAGE plpgsql
 AS $$
 DECLARE
     last_loaded integer := (SELECT max(current_season) FROM players);
+    next_season integer := COALESCE(last_loaded + 1, (SELECT min(season) FROM player_seasons));
 BEGIN
     -- Without this, a skipped season would restart every history and lose the past.
-    IF p_season > (SELECT min(season) FROM player_seasons)
-        AND NOT EXISTS (SELECT 1 FROM players WHERE current_season = p_season - 1) THEN
-        RAISE EXCEPTION 'load season % before season %', p_season - 1, p_season;
+    IF p_season > next_season THEN
+        RAISE EXCEPTION 'load season % before season %', next_season, p_season;
     END IF;
 
     -- Delete and insert run in the same transaction, so a rerun replaces the seasons.

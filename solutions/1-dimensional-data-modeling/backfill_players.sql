@@ -6,8 +6,8 @@ BEGIN
     -- Otherwise, on a loaded table, each call would also rebuild all the later seasons.
     TRUNCATE players;
 
-    FOR season IN 1996..2022 LOOP
-        CALL load_players(season);
+    FOR this_year IN (SELECT min(season) FROM player_seasons)..(SELECT max(season) FROM player_seasons) LOOP
+        CALL load_players(this_year);
     END LOOP;
 END;
 $$;
