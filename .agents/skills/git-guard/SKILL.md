@@ -45,9 +45,11 @@ One script serves every agent. Each agent only needs a small hook file that call
 - An apostrophe in a shell comment blocks a harmless command: the guard reads it as an open quote.
 - Other wrappers pass, such as `timeout 60 gh pr merge 3`.
 - `git push origin main` passes: the `pre-push` hook and a protected branch cover it.
+- Claude Code only loads the hook when it starts at the root of the repo. Started in a subfolder, nothing is blocked.
 - It binds the agent, not the person. Protected branches cover both.
 
-Tested live on 2026-12-26 with Claude Code 2.1.358, Codex 0.179.0 and Antigravity CLI 1.6.1. The Cursor and Kiro files
-follow their documentation and have not been run.
+Tested live on 2026-12-26 with Claude Code 2.1.358, Codex 0.179.0 and Antigravity CLI 1.6.1. On 2026-12-27, Claude Code and Codex
+were tried again with commands outside the repo, and Claude Code from a worktree. The Cursor and Kiro files follow their
+documentation and have not been run.
 
 Tests: `python3 -m unittest discover -s .agents/skills/git-guard/tests`
