@@ -11,7 +11,8 @@ BEGIN
     -- two different rows without saying it. Here the key refuses the second one, and the load fails.
     INSERT INTO game_details_deduped
     -- Seven players of one game, 22000070, have two different rows. In each one, this is the value of the rejected row.
-    -- Those rows are together in the source, and with them Boston has 44 rebounds: games says 45.
+    -- The source lists the 29 players of the game, and later 14 of them again: the rows of the second list are rejected.
+    -- games confirms it only for Grant Williams: Boston has its 45 rebounds with the first list, and 44 with the second.
     WITH rejected (game_id, player_id, difference) AS (
         VALUES
         (22000070, 1626143, '{"comment": "DNP - Coach''s Decision"}'::jsonb), -- Jahlil Okafor

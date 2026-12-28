@@ -49,7 +49,7 @@ The steps are the eight queries of `homework/homework.md`. The queries of `lectu
 | Step | Homework | Correct before using |
 |---|---|---|
 | 1. Deduplicate `game_details` | 1 | 289 players of a game have two rows. `SELECT DISTINCT *` leaves 27 of them: 20 differ in the spaces of `comment`, and 7 contradict each other |
-| 2. Active days by user and browser | 2 and 3 | `user_id` as `BIGINT` fails: 726 of the 1,431 users do not fit. `event_time` is text, so `DATE_TRUNC` fails. The lab uses March 2023, and `events` only has January. Joining `events` with `devices` as they are gives each row 4 times |
+| 2. Active days by user and browser | 2 and 3 | `user_id` as `BIGINT` fails: 726 of the 1,431 users do not fit. `event_time` is text, so `DATE_TRUNC` fails. `user_cumulated_populate.sql` uses March 2023, and `events` only has January. Joining `events` with `devices` as they are gives each row 4 times, and drops the 84 events without a device: 4 users would disappear |
 | 3. The days as bits | 4 | `POW(2, 32 - days_since)` loses the day of the snapshot, which needs a bit 33: it is `31 - days_since` |
 | 4. Active days by host | 5 and 6 | There are no events from 2023-01-19 20:55 to 2023-01-21 23:34: a day without data is not a day without visits |
 | 5. Monthly arrays by host | 7 and 8 | In `array_metrics_analysis.sql`, a rerun adds the day again, and a skipped day moves the later ones one place. In `generate_monthly_array_metrics.sql`, a day without visits deletes `first_found_date` |
@@ -73,7 +73,8 @@ survive goes in a `.sql` file.
 
 1. **One step of the module, one branch, one PR.** The course is the spec, so there is no `/to-spec` or `/to-tickets`.
 2. **Every table states its grain,** and has tests for duplicates, nulls and a safe rerun. A null never falls into
-   an `ELSE` that gives it a real value: handle it first, or write the condition of each case.
+   an `ELSE` that gives it a real value: handle it first, or write the condition of each case. The test of a rerun first
+   changes the loaded table and adds a row that is not in the source: over an untouched table, a wrong load passes.
 3. **A test can tell the right logic from the simple mistake.** At least one case gives a different result with each. To
    check it before the review, break the SQL on purpose in a copy of its files, one mistake at a time: a test must fail
    each time, and not because the SQL no longer runs.

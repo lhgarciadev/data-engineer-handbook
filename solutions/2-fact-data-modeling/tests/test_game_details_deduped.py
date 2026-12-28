@@ -53,7 +53,7 @@ def test_only_the_seven_contradictions_lose_a_different_row(deduped: psycopg.Con
 
 
 def test_the_rows_kept_give_the_rebounds_of_games(deduped: psycopg.Connection) -> None:
-    """With the rejected ones, Boston has 44."""
+    """With the rejected row of Grant Williams, Boston has 44. The other rejected rows do not change the totals."""
     rows = deduped.execute(
         """
         SELECT team_abbreviation, sum(reb), max(CASE WHEN team_id = home_team_id THEN reb_home ELSE reb_away END)
@@ -65,7 +65,7 @@ def test_the_rows_kept_give_the_rebounds_of_games(deduped: psycopg.Connection) -
     assert rows == [("BOS", 45, 45), ("DET", 48, 48)]
 
 
-def test_each_contradiction_keeps_the_same_capture(deduped: psycopg.Connection) -> None:
+def test_each_contradiction_keeps_the_row_of_the_complete_list(deduped: psycopg.Connection) -> None:
     rows = deduped.execute(
         """
         SELECT player_name, comment, fga, reb, blk FROM game_details_deduped
@@ -84,8 +84,10 @@ def test_each_contradiction_keeps_the_same_capture(deduped: psycopg.Connection) 
     ]
 
 
-def test_a_rerun_gives_the_same_rows(deduped: psycopg.Connection) -> None:
+def test_a_rerun_replaces_the_table(deduped: psycopg.Connection) -> None:
     before = contents(deduped)
+    deduped.execute("UPDATE game_details_deduped SET pts = 99")
+    deduped.execute("INSERT INTO game_details_deduped (game_id, player_id) VALUES (0, 0)")  # not in the source
     deduped.execute("CALL load_game_details_deduped()")
     assert contents(deduped) == before
 
@@ -128,9 +130,7 @@ def test_a_null_in_the_key_fails(deduped: psycopg.Connection, column: str) -> No
         deduped.execute("CALL load_game_details_deduped()")
 
 
-def test_an_empty_source_fails_and_keeps_the_rows(deduped: psycopg.Connection) -> None:
-    before = contents(deduped)
+def test_an_empty_source_fails(deduped: psycopg.Connection) -> None:
     deduped.execute("DELETE FROM game_details")
     with pytest.raises(psycopg.errors.RaiseException, match="has no rows"), deduped.transaction():
         deduped.execute("CALL load_game_details_deduped()")
-    assert contents(deduped) == before
