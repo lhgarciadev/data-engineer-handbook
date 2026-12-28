@@ -1,20 +1,23 @@
 """The type 2 dimension of players: the full load and the incremental one."""
 
-from pathlib import Path
+from collections.abc import Callable
 
 import psycopg
 import pytest
 
-SOLUTION = Path(__file__).parents[1]
-
 
 @pytest.fixture
-def scd(all_seasons: psycopg.Connection) -> psycopg.Connection:
+def scd(load_once: Callable[..., psycopg.Connection]) -> psycopg.Connection:
     """The snapshot of 2021. players also has 2022, which the snapshot must not see."""
-    for name in ("players_scd.sql", "load_players_scd.sql", "load_players_scd_incremental.sql"):
-        all_seasons.execute((SOLUTION / name).read_text())
-    all_seasons.execute("CALL load_players_scd(2021)")
-    return all_seasons
+    return load_once(
+        "players.sql",
+        "load_players.sql",
+        "backfill_players.sql",
+        "players_scd.sql",
+        "load_players_scd.sql",
+        "load_players_scd_incremental.sql",
+        "CALL load_players_scd(2021)",
+    )
 
 
 def snapshot(connection: psycopg.Connection, season: int) -> list[tuple]:

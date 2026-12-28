@@ -4,32 +4,28 @@ They are the home games of Boston and Portland in 2020 and 2021. They include 19
 who did not play, and Enes Kanter, who changed his name and was both a rival and a teammate of Jayson Tatum.
 """
 
-from pathlib import Path
+from collections.abc import Callable
 
 import psycopg
 import pytest
 
-SOLUTION = Path(__file__).parents[1]
 KANTER, TATUM = "202683", "1628369"
 
 
 @pytest.fixture
-def graph(db: psycopg.Connection) -> psycopg.Connection:
+def graph(load_once: Callable[..., psycopg.Connection]) -> psycopg.Connection:
     """The loaded graph, on copies that hide the course tables."""
-    db.execute(
+    return load_once(
         """
         CREATE TABLE games AS SELECT * FROM public.games
         WHERE season IN (2020, 2021) AND home_team_id IN (1610612738, 1610612757)
-        """
+        """,
+        "CREATE TABLE game_details AS SELECT * FROM public.game_details WHERE game_id IN (SELECT game_id FROM games)",
+        "CREATE TABLE teams AS SELECT * FROM public.teams",
+        "graph.sql",
+        "load_graph.sql",
+        "CALL load_graph()",
     )
-    db.execute(
-        "CREATE TABLE game_details AS SELECT * FROM public.game_details WHERE game_id IN (SELECT game_id FROM games)"
-    )
-    db.execute("CREATE TABLE teams AS SELECT * FROM public.teams")
-    for name in ("graph.sql", "load_graph.sql"):
-        db.execute((SOLUTION / name).read_text())
-    db.execute("CALL load_graph()")
-    return db
 
 
 def contents(connection: psycopg.Connection) -> list[tuple]:

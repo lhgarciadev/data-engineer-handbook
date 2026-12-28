@@ -1,20 +1,24 @@
 """The type 2 dimension of actors, on the real films up to 1982: the full load and the incremental one."""
 
-from pathlib import Path
+from collections.abc import Callable
 
 import psycopg
 import pytest
 
-SOLUTION = Path(__file__).parents[1]
-
 
 @pytest.fixture
-def scd(all_years: psycopg.Connection) -> psycopg.Connection:
+def scd(load_once: Callable[..., psycopg.Connection]) -> psycopg.Connection:
     """The snapshot of 1981. actors also has 1982, which the snapshot must not see."""
-    for name in ("actors_history_scd.sql", "load_actors_history_scd.sql", "load_actors_history_scd_incremental.sql"):
-        all_years.execute((SOLUTION / name).read_text())
-    all_years.execute("CALL load_actors_history_scd(1981)")
-    return all_years
+    return load_once(
+        "CREATE TABLE actor_films AS SELECT * FROM public.actor_films WHERE year <= 1982",
+        "actors.sql",
+        "load_actors.sql",
+        "backfill_actors.sql",
+        "actors_history_scd.sql",
+        "load_actors_history_scd.sql",
+        "load_actors_history_scd_incremental.sql",
+        "CALL load_actors_history_scd(1981)",
+    )
 
 
 def snapshot(connection: psycopg.Connection, year: int) -> list[tuple]:
