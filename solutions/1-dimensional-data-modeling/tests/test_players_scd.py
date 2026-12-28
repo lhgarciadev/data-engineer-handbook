@@ -70,9 +70,13 @@ def test_consecutive_periods_are_different(scd: psycopg.Connection) -> None:
     assert repeated == (0,)
 
 
-def test_rerun_replaces_only_its_snapshot(scd: psycopg.Connection) -> None:
+@pytest.mark.parametrize("load", ["load_players_scd", "load_players_scd_incremental"])
+def test_rerun_replaces_only_its_snapshot(scd: psycopg.Connection, load: str) -> None:
+    """The one before and the one after must stay."""
     scd.execute("CALL load_players_scd(2020)")
+    scd.execute("CALL load_players_scd(2022)")
     before = scd.execute("SELECT s::text FROM players_scd AS s ORDER BY 1").fetchall()
+    scd.execute("UPDATE players_scd SET scoring_class = 'bad' WHERE current_season = 2021")
     # A wrong period that the right load does not produce: updating the matching rows would leave it there.
     scd.execute(
         """
@@ -81,14 +85,20 @@ def test_rerun_replaces_only_its_snapshot(scd: psycopg.Connection) -> None:
         FROM players_scd WHERE player_name = 'Michael Jordan' AND current_season = 2021 AND start_season = 1996
         """
     )
-    scd.execute("CALL load_players_scd(2021)")
+    scd.execute(f"CALL {load}(2021)")
     assert scd.execute("SELECT s::text FROM players_scd AS s ORDER BY 1").fetchall() == before
+
+
+def test_a_repeated_period_is_refused(scd: psycopg.Connection) -> None:
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        scd.execute("INSERT INTO players_scd SELECT * FROM players_scd WHERE player_name = 'Michael Jordan'")
 
 
 def test_nulls_are_refused(scd: psycopg.Connection) -> None:
     """In a period, a null would be neither equal to nor different from the next season."""
-    for column in ("player_id", "scoring_class", "is_active", "start_season", "end_season", "current_season"):
-        with pytest.raises(psycopg.errors.NotNullViolation, match=column), scd.transaction():
+    columns = "player_id player_name scoring_class is_active start_season end_season current_season"
+    for column in columns.split():
+        with pytest.raises(psycopg.errors.NotNullViolation, match=f'column "{column}"'), scd.transaction():
             scd.execute(f"UPDATE players_scd SET {column} = NULL WHERE player_name = 'Michael Jordan'")
 
 
@@ -114,23 +124,6 @@ def test_season_by_season_ends_in_the_same_place(scd: psycopg.Connection) -> Non
     for season in range(1997, 2022):
         scd.execute("CALL load_players_scd_incremental(%s::integer)", [season])
     assert snapshot(scd, 2021) == full
-
-
-def test_rerun_of_the_incremental_load_replaces_the_snapshot(scd: psycopg.Connection) -> None:
-    previous = snapshot(scd, 2021)
-    scd.execute("CALL load_players_scd_incremental(2022)")
-    first = snapshot(scd, 2022)
-    scd.execute("UPDATE players_scd SET scoring_class = 'bad' WHERE current_season = 2022")
-    scd.execute(
-        """
-        INSERT INTO players_scd
-        SELECT player_id, player_name, scoring_class, is_active, 1900, 1900, current_season
-        FROM players_scd WHERE player_name = 'Michael Jordan' AND current_season = 2022 AND start_season = 1996
-        """
-    )
-    scd.execute("CALL load_players_scd_incremental(2022)")
-    assert snapshot(scd, 2022) == first
-    assert snapshot(scd, 2021) == previous
 
 
 def test_the_incremental_load_needs_the_previous_snapshot(scd: psycopg.Connection) -> None:
