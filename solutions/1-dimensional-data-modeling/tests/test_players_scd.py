@@ -116,10 +116,18 @@ def test_season_by_season_ends_in_the_same_place(scd: psycopg.Connection) -> Non
     assert snapshot(scd, 2021) == full
 
 
-def test_rerun_of_the_incremental_load_is_safe(scd: psycopg.Connection) -> None:
+def test_rerun_of_the_incremental_load_replaces_the_snapshot(scd: psycopg.Connection) -> None:
     previous = snapshot(scd, 2021)
     scd.execute("CALL load_players_scd_incremental(2022)")
     first = snapshot(scd, 2022)
+    scd.execute("UPDATE players_scd SET scoring_class = 'bad' WHERE current_season = 2022")
+    scd.execute(
+        """
+        INSERT INTO players_scd
+        SELECT player_id, player_name, scoring_class, is_active, 1900, 1900, current_season
+        FROM players_scd WHERE player_name = 'Michael Jordan' AND current_season = 2022 AND start_season = 1996
+        """
+    )
     scd.execute("CALL load_players_scd_incremental(2022)")
     assert snapshot(scd, 2022) == first
     assert snapshot(scd, 2021) == previous

@@ -1,7 +1,9 @@
 -- Builds one snapshot of players_scd from the snapshot before it and a single season of players.
 -- Usage: CALL load_players_scd_incremental(2022);
 -- It gives the same rows as load_players_scd, which reads the whole history, only while that history does not
--- change. After reloading an old season of players, use load_players_scd: this one would keep the old values.
+-- change. After reloading an old season of players, use load_players_scd: this one would keep the old values, and
+-- could show the correction as a change of this season.
+-- Later snapshots do not see a rerun of this one: load them again, in order.
 
 CREATE OR REPLACE PROCEDURE load_players_scd_incremental(p_season integer)
 LANGUAGE plpgsql
