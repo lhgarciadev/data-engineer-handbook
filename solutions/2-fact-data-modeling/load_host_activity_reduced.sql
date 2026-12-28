@@ -23,7 +23,7 @@ BEGIN
     );
 
     -- A host seen for the first time in the month gets that row. The first load of a month has none to look at, and
-    -- cannot start from an empty array: Postgres would give the first day written the first place.
+    -- cannot start from an empty array: Postgres would make an array that begins on this day, without the ones before.
     INSERT INTO host_activity_reduced (month, host, hit_array, unique_visitors)
     SELECT DISTINCT
         this_month,
@@ -35,34 +35,17 @@ BEGIN
     ON CONFLICT (month, host) DO NOTHING;
 
     -- By position, and not at the end as in the course: a rerun replaces the day, and a skipped one leaves a null and
-    -- does not move the later ones.
-    WITH today AS (
+    -- does not move the later ones. A host without events on this day has a zero, because it counts no rows.
+    UPDATE host_activity_reduced AS har
+    SET (hit_array[this_day], unique_visitors[this_day]) = (
         SELECT
-            host,
-            COUNT(*) AS hits,
-            COUNT(DISTINCT user_id) AS visitors
+            COUNT(*),
+            COUNT(DISTINCT e.user_id)
         -- The source repeats every event, and here that would double the hits.
         FROM (SELECT DISTINCT * FROM events WHERE event_time::date = p_date) AS e
-        GROUP BY host
-    ),
-
-    -- LEFT JOIN, because a host without events on this day has a zero, not a null.
-    new_values AS (
-        SELECT
-            har.host,
-            COALESCE(t.hits, 0) AS hits,
-            COALESCE(t.visitors, 0) AS visitors
-        FROM host_activity_reduced AS har
-        LEFT JOIN today AS t ON har.host = t.host
-        WHERE har.month = this_month
+        WHERE e.host = har.host
     )
-
-    UPDATE host_activity_reduced AS har
-    SET
-        hit_array[this_day] = nv.hits,
-        unique_visitors[this_day] = nv.visitors
-    FROM new_values AS nv
-    WHERE har.month = this_month AND har.host = nv.host;
+    WHERE har.month = this_month;
 
     -- After a reload, a host whose only events were corrected has nothing left in the month.
     DELETE FROM host_activity_reduced

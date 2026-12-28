@@ -61,6 +61,21 @@ def test_every_event_is_counted_once(january_reduced: psycopg.Connection) -> Non
     assert january_reduced.execute(query).fetchone() == (8415,)
 
 
+def test_only_exact_copies_are_removed(january_reduced: psycopg.Connection) -> None:
+    """Two pages at the same time by the same user are two hits, and one visitor."""
+    (_, hits, visitors) = contents(january_reduced)[0]
+    january_reduced.execute(
+        """
+        INSERT INTO events (host, user_id, event_time, url)
+        SELECT %s, 1, '2023-01-31 10:00:00', url FROM unnest(ARRAY['/', '/', '/blog', '/blog']) AS url
+        """,
+        [ADMIN],
+    )
+    january_reduced.execute(CALL, [LAST])
+    (host, new_hits, new_visitors) = contents(january_reduced)[0]
+    assert (host, new_hits[-1], new_visitors[-1]) == (ADMIN, hits[-1] + 2, visitors[-1] + 1)
+
+
 def test_the_arrays_are_the_month_calculated_at_once(january_reduced: psycopg.Connection) -> None:
     rows = contents(january_reduced)
     assert [(len(hits), len(visitors)) for _, hits, visitors in rows] == [(31, 31)] * 3
@@ -160,6 +175,13 @@ def test_the_backfill_fails_if_the_events_of_a_day_were_lost(january_reduced: ps
     january_reduced.execute("DELETE FROM events WHERE event_time::date = %s", [lost])
     with pytest.raises(psycopg.errors.RaiseException, match=f"no rows for {lost}"), january_reduced.transaction():
         january_reduced.execute(BACKFILL.read_text())
+
+
+def test_the_backfill_loads_the_gap_if_its_events_arrive(january_reduced: psycopg.Connection) -> None:
+    january_reduced.execute("INSERT INTO events (host, event_time) VALUES (%s, '2023-01-20 10:00:00')", [ADMIN])
+    january_reduced.execute(BACKFILL.read_text())
+    assert contents(january_reduced) == expected(january_reduced)
+    assert [hits[19] for _, hits, _ in contents(january_reduced)] == [1, 0, 0]
 
 
 def test_the_backfill_fails_with_an_empty_source(january_reduced: psycopg.Connection) -> None:

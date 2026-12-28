@@ -14,8 +14,11 @@ BEGIN
     FOR this_date IN
         SELECT generate_series(min(event_time::date), max(event_time::date), interval '1 day')::date FROM events
     LOOP
-        -- The only day known to be empty stays as a null. Any other one makes the load fail.
-        CONTINUE WHEN this_date = '2023-01-20';
+        -- The only day known to be empty stays as a null, unless its events arrive. Any other empty day between the first
+        -- and the last of the source makes the load fail.
+        CONTINUE WHEN
+            this_date = '2023-01-20'
+            AND NOT EXISTS (SELECT 1 FROM events WHERE event_time::date = this_date);
         CALL load_host_activity_reduced(this_date);
     END LOOP;
 END;
