@@ -50,7 +50,8 @@ BEGIN
                 WHEN ty.avg_rating > 8 THEN 'star'
                 WHEN ty.avg_rating > 7 THEN 'good'
                 WHEN ty.avg_rating > 6 THEN 'average'
-                ELSE 'bad'
+                -- Not ELSE: without ratings the class is null and the load fails, instead of saying bad.
+                WHEN ty.avg_rating <= 6 THEN 'bad'
             END::quality_class,
             ty.actorid IS NOT NULL,
             this_year

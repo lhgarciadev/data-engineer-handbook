@@ -50,6 +50,17 @@ def test_the_average_is_exact(all_years: psycopg.Connection) -> None:
     assert row == ("bad",)
 
 
+def test_an_average_of_exactly_7_is_not_good(all_years: psycopg.Connection) -> None:
+    row = all_years.execute(
+        """
+        SELECT a.quality_class::text, (SELECT avg(f.rating::numeric) = 7 FROM actor_films AS f
+            WHERE f.actorid = a.actorid AND f.year = a.current_year)
+        FROM actors AS a WHERE a.actorid = 'nm0000001' AND a.current_year = 1974
+        """
+    ).fetchone()
+    assert row == ("average", True)
+
+
 def test_every_actor_has_every_year_since_the_first(all_years: psycopg.Connection) -> None:
     wrong = all_years.execute(
         """
@@ -132,5 +143,18 @@ def test_a_year_without_data_is_refused(all_years: psycopg.Connection) -> None:
 
 def test_a_film_without_actor_id_is_refused(actors: psycopg.Connection) -> None:
     actors.execute("UPDATE actor_films SET actorid = NULL WHERE actor = 'Al Pacino'")
-    with pytest.raises(psycopg.errors.NotNullViolation, match="actorid"):
+    with pytest.raises(psycopg.errors.NotNullViolation, match='column "actorid"'):
+        actors.execute((SOLUTION / "backfill_actors.sql").read_text())
+
+
+def test_an_actor_without_ratings_is_refused(actors: psycopg.Connection) -> None:
+    actors.execute("UPDATE actor_films SET rating = NULL WHERE actor = 'Al Pacino' AND year = 1975")
+    with pytest.raises(psycopg.errors.NotNullViolation, match='column "quality_class"'):
+        actors.execute((SOLUTION / "backfill_actors.sql").read_text())
+
+
+def test_an_actor_with_two_names_in_a_year_is_refused(actors: psycopg.Connection) -> None:
+    """Two names make two groups, and so two rows for one actor and year."""
+    actors.execute("UPDATE actor_films SET actor = 'A. Pacino' WHERE actor = 'Al Pacino' AND film = 'Serpico'")
+    with pytest.raises(psycopg.errors.UniqueViolation):
         actors.execute((SOLUTION / "backfill_actors.sql").read_text())
