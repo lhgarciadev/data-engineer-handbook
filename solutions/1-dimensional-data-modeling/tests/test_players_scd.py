@@ -1,4 +1,4 @@
-"""The type 2 dimension of players, built from the whole history."""
+"""The type 2 dimension of players: the full load and the incremental one."""
 
 from pathlib import Path
 
@@ -11,10 +11,15 @@ SOLUTION = Path(__file__).parents[1]
 @pytest.fixture
 def scd(all_seasons: psycopg.Connection) -> psycopg.Connection:
     """The snapshot of 2021. players also has 2022, which the snapshot must not see."""
-    for name in ("players_scd.sql", "load_players_scd.sql"):
+    for name in ("players_scd.sql", "load_players_scd.sql", "load_players_scd_incremental.sql"):
         all_seasons.execute((SOLUTION / name).read_text())
     all_seasons.execute("CALL load_players_scd(2021)")
     return all_seasons
+
+
+def snapshot(connection: psycopg.Connection, season: int) -> list[tuple]:
+    query = "SELECT s::text FROM players_scd AS s WHERE current_season = %s ORDER BY 1"
+    return connection.execute(query, [season]).fetchall()
 
 
 def test_retirement_and_return_are_separate_periods(scd: psycopg.Connection) -> None:
@@ -90,3 +95,49 @@ def test_nulls_are_refused(scd: psycopg.Connection) -> None:
 def test_a_season_that_players_does_not_have_is_refused(scd: psycopg.Connection) -> None:
     with pytest.raises(psycopg.errors.RaiseException, match="no rows for season 2023"):
         scd.execute("CALL load_players_scd(2023)")
+
+
+def test_the_incremental_load_gives_the_same_as_the_full_one(scd: psycopg.Connection) -> None:
+    scd.execute("CALL load_players_scd(2022)")
+    full = snapshot(scd, 2022)
+    scd.execute("DELETE FROM players_scd WHERE current_season = 2022")
+    scd.execute("DELETE FROM players WHERE current_season < 2022")  # it must not need the old seasons
+    scd.execute("CALL load_players_scd_incremental(2022)")
+    assert snapshot(scd, 2022) == full
+
+
+def test_season_by_season_ends_in_the_same_place(scd: psycopg.Connection) -> None:
+    """The errors of each season would add up to a different last snapshot."""
+    full = snapshot(scd, 2021)
+    scd.execute("TRUNCATE players_scd")
+    scd.execute("CALL load_players_scd(1996)")
+    for season in range(1997, 2022):
+        scd.execute("CALL load_players_scd_incremental(%s::integer)", [season])
+    assert snapshot(scd, 2021) == full
+
+
+def test_rerun_of_the_incremental_load_replaces_the_snapshot(scd: psycopg.Connection) -> None:
+    previous = snapshot(scd, 2021)
+    scd.execute("CALL load_players_scd_incremental(2022)")
+    first = snapshot(scd, 2022)
+    scd.execute("UPDATE players_scd SET scoring_class = 'bad' WHERE current_season = 2022")
+    scd.execute(
+        """
+        INSERT INTO players_scd
+        SELECT player_id, player_name, scoring_class, is_active, 1900, 1900, current_season
+        FROM players_scd WHERE player_name = 'Michael Jordan' AND current_season = 2022 AND start_season = 1996
+        """
+    )
+    scd.execute("CALL load_players_scd_incremental(2022)")
+    assert snapshot(scd, 2022) == first
+    assert snapshot(scd, 2021) == previous
+
+
+def test_the_incremental_load_needs_the_previous_snapshot(scd: psycopg.Connection) -> None:
+    with pytest.raises(psycopg.errors.RaiseException, match="load snapshot 2019 before snapshot 2020"):
+        scd.execute("CALL load_players_scd_incremental(2020)")
+
+
+def test_the_incremental_load_needs_the_season_in_players(scd: psycopg.Connection) -> None:
+    with pytest.raises(psycopg.errors.RaiseException, match="no rows for season 2023"):
+        scd.execute("CALL load_players_scd_incremental(2023)")
