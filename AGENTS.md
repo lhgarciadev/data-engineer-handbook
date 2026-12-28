@@ -57,7 +57,8 @@ survive goes in a `.sql` file.
 1. **One step of the module, one branch, one PR.** The course is the spec, so there is no `/to-spec` or `/to-tickets`.
 2. **Every table states its grain,** and has tests for duplicates, nulls and a safe rerun.
 3. **A test can tell the right logic from the simple mistake.** At least one case gives a different result with each.
-4. **Tests use the `db` fixture.** It undoes everything at the end, so the course database stays as it was.
+4. **Tests get their connection from `load_once`,** or from a fixture that uses it, such as `db`. It loads the tables only
+   once and undoes what each test changes, so the course database stays as it was.
 5. **Run the final query on the real data too,** and say in the PR what was checked and how many rows were wrong.
 6. **Done means `make check` passes.** Then run `/mattpocock-skills:code-review main` and say in the PR what it found.
 7. **A person merges.**
