@@ -57,7 +57,8 @@ BEGIN
                 WHEN ts.pts > 20 THEN 'star'
                 WHEN ts.pts > 15 THEN 'good'
                 WHEN ts.pts > 10 THEN 'average'
-                ELSE 'bad'
+                -- Not ELSE: without points the class is null and the load fails, instead of saying bad.
+                WHEN ts.pts <= 10 THEN 'bad'
             END::scoring_class,
             CASE WHEN ts.season IS NULL THEN ls.years_since_last_active + 1 ELSE 0 END,
             ts.season IS NOT NULL,
