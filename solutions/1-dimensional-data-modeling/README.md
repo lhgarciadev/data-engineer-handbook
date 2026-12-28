@@ -3,33 +3,39 @@
 The corrected solution of the course's module, in PostgreSQL 14: how to keep the history of an entity, and what breaks
 when the past changes. This page says what each table holds, why it was built this way and what it does not solve.
 
+Three terms: the **class** groups players by points and actors by the rating of their films, from `bad` to `star`. An
+**SCD**, slowly changing dimension, keeps one row per period without changes. A **snapshot** is that history as it was
+known in one year, so a query must always filter by one.
+
 ## Tables
 
 | Table | One row per | Load |
 |---|---|---|
 | `players` | Player and season, from the first one on, whether they played or not | `load_players(season)` |
-| `players_scd` | Player, period with the same class and activity, and snapshot | `load_players_scd(season)`, or `_incremental` |
+| `players_scd` | Player, period with the same class and activity, and snapshot | `load_players_scd(season)` or `load_players_scd_incremental(season)` |
 | `actors` | Actor and year, from the first film on, with or without films | `load_actors(year)` |
-| `actors_history_scd` | Actor, period with the same class and activity, and snapshot | `load_actors_history_scd(year)`, or `_incremental` |
+| `actors_history_scd` | Actor, period with the same class and activity, and snapshot | `load_actors_history_scd(year)` or `load_actors_history_scd_incremental(year)` |
 | `vertices` | Player, team or game | `load_graph()` |
 | `edges` | Pair of vertices and relation | `load_graph()` |
 
-Each table has its own file, and each load has one named `load_*.sql`. `backfill_players.sql` and `backfill_actors.sql`
-load every year in order.
+The tables are in the files with their name, and the graph in `graph.sql`. Each load is in `load_*.sql`.
+`backfill_players.sql` and `backfill_actors.sql` load every year in order.
 
 ## Decisions
 
 - **A load replaces its part in one transaction.** Running it again gives the same rows.
-- **A doubtful load fails.** A missing year, a skipped year or a null stops it. The course's logic would show every player
-  as inactive, or as new.
+- **A load fails if its year has not arrived, or if the year it builds on is missing.** The course's logic would show
+  every player as inactive, or as new. A null in a key or in the class fails too. Two nulls do not: a film without year is
+  left out, and a film without rating does not count in the average. The source has neither, and a test checks it.
 - **Reloading an old year rebuilds the later ones** in `players` and `actors`, because each year is built from the one
-  before it. The SCD and the graph must be loaded again.
-- **The full SCD load is the default.** The incremental one cannot tell a correction from a change: after correcting a
-  player's 2002, it shows a change in 2022. At this size it saves less than a second.
-- **The key is an id, not a name.** Ten names in `player_seasons` belong to two people. That source has no id, so
+  before it. Their SCD must be loaded again after that. The graph does not depend on them.
+- **Prefer the full SCD load.** The incremental one cannot tell a correction from a change. After changing the class of the
+  428 players of 2002, the incremental load of 2022 showed a false change for 67 and kept the old periods of the other
+  361, without an error. At this size it saves about a second at most.
+- **The key is an id, not a name.** At least 10 names in `player_seasons` belong to two people. That source has no id, so
   `player_id` joins name, draft year and college. Its limits are in `players.sql`.
 - **Only players with minutes are in the graph.** The other 43,370 of the 246,043 rows of `game_details` did not play.
-- **Averages use `NUMERIC`.** As `REAL`, 58 of 105,026 actor-years get the wrong class.
+- **The average rating uses `NUMERIC`.** As `REAL`, 58 of 105,026 actor-years get the wrong class.
 
 ## Known limits
 
@@ -40,12 +46,13 @@ load every year in order.
   and the dates. For example, 3 of the 32 games between Stephen Curry and LeBron James. Filter them if the question is
   about official games.
 - **Keeping every snapshot costs more than it saves.** One snapshot of `actors_history_scd` has 52 % fewer rows than
-  `actors`. All 52 together have nine times more: 2,238,682 against 249,082. Keep only the ones that someone reads.
+  `actors`. All 52 together have nine times as many: 2,238,682 against 249,082. Keep the ones that someone reads, and the
+  last one if the next load is incremental.
 
 ## When not to use this
 
 At this size, a query on the source answers most questions, and it cannot be out of date. A cumulative table is worth it
-when reading the whole history again is slow or expensive. Periods are worth it when they last: here they save 80 % of the
-rows for players, who retire once, and 52 % for actors, who stop and come back.
+when reading the whole history again is slow or expensive. Periods are worth it when they last. Here they last 5.1 years on
+average for players and 2.1 for actors, so one snapshot saves 80 % and 52 % of the rows.
 
-The evidence of each step is in pull requests 4 to 9 of this fork.
+The evidence of each step is in pull requests 4 to 9 of this fork, and that of the limits in the one that adds this page.
