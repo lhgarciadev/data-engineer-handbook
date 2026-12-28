@@ -8,6 +8,9 @@ Three terms: a **fact** is something that happened, such as a visit or a player 
 until one day, so a query must always filter by one. A **reduced** fact keeps a whole month in one row, with an array
 where each position is a day.
 
+`events` has one row per visit to a page, also called a **hit**, and `devices` has the browser of each device.
+`game_details` has the numbers of each player in each game.
+
 ## Tables
 
 | Table | One row per | Load |
@@ -25,19 +28,23 @@ Each one is in the file with its name, and its load in `load_*.sql`. `backfill_*
 - **Exact copies are removed, and contradictions are not hidden.** `events` and `devices` have every row twice, and
   `game_details` has 289 players of a game with two rows. Seven of those contradict each other: the row that stays was
   chosen by hand, and a new contradiction makes the load fail. Only one of the seven is proven, by the totals of `games`.
-- **The question decides the filter.** An event without a user says nothing about which days a user came, but it is activity
-  of the host. With the filter of the users, one host would lose two days.
+- **The question decides the filter.** 1,524 of the 8,415 events have no user. They say nothing about which days a user came,
+  so the table of users leaves them out. They are activity of the host, so the tables of hosts count them: without them, one
+  host would lose two days.
+- **An active user is not lost for lack of a device.** 32 events have a user and no device. They go under the browser
+  `unknown`: an inner join with `devices` would lose 4 users.
 - **A load fails without its data.** An empty day, a device that is not in `devices` or a missing previous snapshot would
   give a wrong history without an error. 2023-01-20 has no events from any host, and it is accepted by its name.
 - **Two ways to add a day.** The cumulated tables add it to the snapshot before, so they load in order, and reloading an old
   day rebuilds the later ones. The reduced one writes it in its position, so any order works and a reload only changes
   that day.
-- **A zero is not a null.** In `host_activity_reduced`, a zero is a loaded day without hits, and a null is a day not loaded.
+- **A zero is not a null.** In `host_activity_reduced`, a null is a day not loaded, and a zero is a loaded day without hits,
+  or without visitors: a day with only events without a user has hits and zero visitors.
 - **`user_id` is `numeric`.** As `BIGINT`, 726 of the 1,431 users do not fit.
 
 ## Known limits
 
-- **Almost half of the users seem to be bots.** For 692 of the 1,431, the name of some browser says bot, crawler or
+- **Almost half of the users seem to be bots.** For 692 of the 1,431, the name of some browser contains bot, crawl or
   spider. Those browsers make 3,474 of the 8,415 events. Nothing here filters them: do it if the question is about people.
 - **Two users could share an id.** The ids seem to be rounded: none has more than 17 significant digits, and 1,194 end in
   three zeros. The original value is not in the source.
@@ -50,13 +57,13 @@ Each one is in the file with its name, and its load in `load_*.sql`. `backfill_*
 
 ## When not to use this
 
-At this size, a query on the events is enough, and it cannot be out of date: the users of the last week, or the hits by host
-and day, take about 10 milliseconds. The cumulated tables are worth it when reading the events of a month is slow or expensive. Even then, the snapshots have a cost:
-the 31 of January keep 43,645 dates, and one row per user, browser and day would be 2,759. Keep the ones that someone
-reads, and the last one, which the next load needs.
+At this size, a query on the events is enough, and it cannot be out of date: the users of the last week, or the hits by
+host and day, take about 10 milliseconds. The cumulated tables are worth it when reading the events of a month is slow or
+expensive. Even then, the snapshots have a cost: the 31 of January keep 43,645 dates, and one row per user, browser and day
+would be 2,759. Keep the ones that someone reads, and the last one, which the next load needs.
 
-The bits do not make a query faster here. They help with many more users, or to join browsers and windows with one
-operation: use `BIT_OR` for that, because adding the days of each browser repeats those with two.
+The bits do not make a query faster here. They help with many more users, or to combine the browsers of a user: use
+`BIT_OR`, because adding their counts repeats the days with two browsers.
 
 The evidence of each step is in pull requests 13 to 17 of this fork, and that of the first two limits in the one that adds
 this page.
