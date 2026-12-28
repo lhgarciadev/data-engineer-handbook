@@ -34,7 +34,10 @@ One script serves every agent. Each agent only needs a small hook file that call
 
 - Allows normal work: commit, push, pull, new branches and PRs.
 - Blocks destructive git commands, merges by `gh pr merge` or `gh api`, and moving or deleting a branch or tag, or
-  deleting a repo, through `gh api`. It also looks inside `bash -c`, `$(...)`, `sudo` and command chains. Text that only mentions them, such as a commit message, passes.
+  deleting a repo, through `gh api`. It also looks inside `bash -c`, `$(...)`, command chains, and wrappers such as
+  `sudo -u ana`, `env`, `timeout 60`, `nice` and `xargs`. Text that only mentions them, such as a commit message, passes.
+- Blocks turning the git hooks off with `git config core.hooksPath`, or pointing it at anything but a relative path
+  inside the repo. An absolute path or a variable is blocked even when it leads to the repo.
 - Blocks when it cannot read the input.
 
 ## Limits
@@ -43,7 +46,8 @@ One script serves every agent. Each agent only needs a small hook file that call
 - `git checkout file.txt`, without `--`, passes because it looks like changing branch.
 - A GraphQL query that is not in the command passes: in a file, a variable, a heredoc or `--input`.
 - An apostrophe in a shell comment blocks a harmless command: the guard reads it as an open quote.
-- Other wrappers pass, such as `timeout 60 gh pr merge 3`.
+- A wrapper that it does not know passes, such as `mise exec -- git reset --hard` or `flock`, and so does `env -S`.
+- `git config core.hooksPath` with a folder of the repo passes, even if it is empty or does not exist.
 - `git push origin main` passes: the `pre-push` hook and a protected branch cover it.
 - Claude Code only loads the hook when it starts at the root of the repo. Started in a subfolder, nothing is blocked.
 - It binds the agent, not the person. Protected branches cover both.
