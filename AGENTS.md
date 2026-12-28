@@ -1,7 +1,8 @@
 # data-engineer-handbook, personal fork
 
 A public fork of [DataExpert-io/data-engineer-handbook](https://github.com/DataExpert-io/data-engineer-handbook), used to
-work through `intermediate-bootcamp/materials/1-dimensional-data-modeling` in PostgreSQL 14.
+work through the modules of `intermediate-bootcamp/materials`. The first two use PostgreSQL 14. Module 1 is done, and
+module 2 is in progress.
 
 ## Pair programming
 
@@ -26,7 +27,9 @@ Claude is the senior half of the pair. The goal is to finish the work and unders
   sets this fork as the default of `gh`, which can otherwise choose upstream.
 - **`main` changes through a PR.** To bring in the course's updates, use *Sync fork* on GitHub.
 
-## The module
+## The modules
+
+### 1. Dimensional data modeling
 
 | Step | Course files, in `lecture-lab/` | Correct before using |
 |---|---|---|
@@ -39,6 +42,18 @@ Claude is the senior half of the pair. The goal is to finish the work and unders
 `sql/load_players_table_day2.sql` runs without errors but stores games played (`gp`) as points: its `ROW` does not follow
 the order of `season_stats`. Do not use it.
 
+### 2. Fact data modeling
+
+The steps are the eight queries of `homework/homework.md`. The queries of `lecture-lab/` are the model for them.
+
+| Step | Homework | Correct before using |
+|---|---|---|
+| 1. Deduplicate `game_details` | 1 | 289 players of a game have two rows. `SELECT DISTINCT *` leaves 27 of them: 20 differ in the spaces of `comment`, and 7 contradict each other |
+| 2. Active days by user and browser | 2 and 3 | `user_id` as `BIGINT` fails: 726 of the 1,431 users do not fit. `event_time` is text, so `DATE_TRUNC` fails. The lab uses March 2023, and `events` only has January. Joining `events` with `devices` as they are gives each row 4 times |
+| 3. The days as bits | 4 | `POW(2, 32 - days_since)` loses the day of the snapshot, which needs a bit 33: it is `31 - days_since` |
+| 4. Active days by host | 5 and 6 | There are no events from 2023-01-19 20:55 to 2023-01-21 23:34: a day without data is not a day without visits |
+| 5. Monthly arrays by host | 7 and 8 | In `array_metrics_analysis.sql`, a rerun adds the day again, and a skipped day moves the later ones one place. In `generate_monthly_array_metrics.sql`, a day without visits deletes `first_found_date` |
+
 ## Commands
 
 **Start Claude at the root of the repo.** Started in a subfolder, such as the one of the module, it does not load
@@ -47,7 +62,7 @@ the order of `season_stats`. Do not use it.
 - `make setup`: once per clone. Installs the tools, turns on the git hooks and points `gh` at this fork.
 - `claude plugin install mattpocock-skills@claude-plugins-official --scope project`: once per clone, in the terminal.
   It has the review of step 6 of *How work moves here*.
-- `make db`: starts the course database and waits for it. Needs Docker.
+- `make db`: starts the course database, the same for modules 1 and 2, and waits for it. Needs Docker.
 - `make check`: every gate. The pre-push hook runs it.
 - `make format`: formats the SQL and the Python.
 
@@ -68,7 +83,7 @@ survive goes in a `.sql` file.
 6. **Done means `make check` passes.** Then run `/mattpocock-skills:code-review main` and say in the PR what it found.
 7. **A person merges.**
 8. **A wrong decision of the agent is written down when someone notices it,** in the same PR, in its own table of
-   `docs/kit-needs.md`. The errors of the course go in the table of *The module*.
+   `docs/kit-needs.md`. The errors of the course go in the table of its module, in *The modules*.
 9. **`docs/kit-needs.md` is read when a module starts and updated when it ends.** Before starting, confirm its forecast and
    propose what to add. When something is missing or fails twice, add a row without being asked. A finding that helps other
    projects is proposed as an anonymous issue for the kit, `lhgarciadev/claude-skills`, created only after a person

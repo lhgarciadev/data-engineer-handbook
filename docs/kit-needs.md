@@ -1,15 +1,16 @@
 # What each module needs from the kit
 
 The kit is the set of skills, hooks and checks this fork was set up with. This page says what to add before each module and
-what the module can teach the kit, and keeps the wrong decisions of the agent. Module 1 is done. Everything about future
-modules is a forecast, made on 2026-12-27 from their files and homework: confirm it when the module starts.
+what the module can teach the kit, and keeps the wrong decisions of the agent. Module 1 is done, and module 2 is in
+progress. Everything about future modules is a forecast, made on 2026-12-27 from their files and homework: confirm it when
+the module starts.
 
 ## Before each module
 
 | Module | What it brings | Add to this repo | What it can teach the kit |
 |---|---|---|---|
 | 1. Dimensional modeling, done | SQL on Postgres: cumulative tables, SCD type 2, graph | Nothing was missing | What is in *Found so far* |
-| 2. Fact modeling | SQL on Postgres: deduplication, date lists as bits, monthly arrays loaded day by day. The sources repeat rows: 3,887 of 7,774 in `devices` and 8,415 of 16,830 in `events`, where 3,048 have no `user_id`. The traps of `game_details` are in step 5 of `AGENTS.md` | Move `load_once` from the tests of module 1 to `solutions/conftest.py`, to share it | Whether the same rules serve a second module: grain, safe rerun, late day |
+| 2. Fact modeling, in progress | SQL on Postgres: deduplication, date lists as bits, monthly arrays loaded day by day. Confirmed on 2026-12-28. `events` and `devices` have every row twice; 1,524 of the 8,415 different events have no `user_id`. What the forecast did not see is in *The modules* of `AGENTS.md` | `load_once` moved to `solutions/conftest.py`, to share it. Nothing else was missing | Whether the same rules serve a second module: grain, safe rerun, late day |
 | 3. Spark | PySpark jobs, bucketed joins, tests with invented data. Two SQL queries move to Spark | `spark-`, `python-` and `project-structure-data-engineering`; `quality-check`, types and coverage for the Python | How to check that two engines give the same rows. Whether the Spark skill helps |
 | 4. Flink | A streaming job with sessions by IP address and host, and a `.env` | `data-engineering`, because it joins several components; `security-and-hardening`, for credentials and IP addresses | The kit has nothing for streaming: late events, state, restarts |
 | 4. Analytical patterns | SQL: state changes, `GROUPING SETS`, windows. Uses the tables of module 1 | Nothing more | Whether tests of module 1 protect a later consumer |
