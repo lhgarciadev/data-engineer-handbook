@@ -1,6 +1,7 @@
 -- Homework 3. Builds one snapshot from the one of the day before.
 -- Usage: CALL load_user_devices_cumulated('2023-01-01');
 -- Each day depends on the previous one, so reloading an old day also rebuilds the later ones already loaded.
+-- An event that arrives late needs that reload: loading the next day does not look back.
 
 CREATE OR REPLACE PROCEDURE load_user_devices_cumulated(p_date date)
 LANGUAGE plpgsql
@@ -19,10 +20,10 @@ BEGIN
     DELETE FROM user_devices_cumulated WHERE snapshot_date >= p_date;
 
     FOR this_date IN SELECT generate_series(p_date, greatest(p_date, last_loaded), interval '1 day')::date LOOP
-        -- Without this, a day that has not arrived would leave everyone without activity. A day without events is
-        -- accepted when there are later ones: nothing was recorded on 2023-01-20, and it will not arrive.
-        IF NOT EXISTS (SELECT 1 FROM events WHERE event_time::date >= this_date) THEN
-            RAISE EXCEPTION 'events has no rows from % on', this_date;
+        -- Without this, a day that has not arrived, or whose events were lost, would leave everyone without activity.
+        -- The only day known to be empty is accepted by its name: nothing was recorded, and it will not arrive.
+        IF this_date <> '2023-01-20' AND NOT EXISTS (SELECT 1 FROM events WHERE event_time::date = this_date) THEN
+            RAISE EXCEPTION 'events has no rows for %', this_date;
         END IF;
 
         INSERT INTO user_devices_cumulated (user_id, browser_type, device_activity_datelist, snapshot_date)
@@ -35,7 +36,8 @@ BEGIN
         today AS (
             SELECT DISTINCT
                 e.user_id,
-                COALESCE(d.browser_type, 'unknown') AS browser_type
+                -- Not COALESCE: a device that is not in devices gives a null, and the key refuses it.
+                CASE WHEN e.device_id IS NULL THEN 'unknown' ELSE d.browser_type END AS browser_type
             FROM events AS e
             LEFT JOIN devices AS d ON e.device_id = d.device_id
             -- An event without user cannot be given to anyone.

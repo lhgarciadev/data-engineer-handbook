@@ -4,6 +4,11 @@ DO $$
 DECLARE
     this_date date;
 BEGIN
+    -- Without this, the loop would have no days, and the table would stay empty.
+    IF NOT EXISTS (SELECT 1 FROM events) THEN
+        RAISE EXCEPTION 'events has no rows';
+    END IF;
+
     -- Otherwise, on a loaded table, each call would also rebuild all the later days.
     TRUNCATE user_devices_cumulated;
 

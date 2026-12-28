@@ -2,10 +2,12 @@
 
 from collections.abc import Callable
 from datetime import date
+from pathlib import Path
 
 import psycopg
 import pytest
 
+BACKFILL = Path(__file__).parents[1] / "backfill_user_devices_cumulated.sql"
 FIRST, LAST = date(2023, 1, 1), date(2023, 1, 31)
 SOURCES = (
     "CREATE TABLE events AS SELECT * FROM public.events",
@@ -112,11 +114,34 @@ def test_a_skipped_day_fails(empty: psycopg.Connection) -> None:
 
 
 def test_a_day_that_has_not_arrived_fails(january: psycopg.Connection) -> None:
-    with pytest.raises(psycopg.errors.RaiseException, match="no rows from 2023-02-01"), january.transaction():
+    with pytest.raises(psycopg.errors.RaiseException, match="no rows for 2023-02-01"), january.transaction():
         january.execute(CALL, [date(2023, 2, 1)])
 
 
-def test_an_empty_source_fails(empty: psycopg.Connection) -> None:
-    empty.execute("DELETE FROM events")
-    with pytest.raises(psycopg.errors.RaiseException, match="no rows from"), empty.transaction():
-        empty.execute(CALL, [FIRST])
+def test_a_day_whose_events_were_lost_fails(january: psycopg.Connection) -> None:
+    """Also when it is one of the later days that a reload rebuilds."""
+    january.execute("DELETE FROM events WHERE event_time::date = '2023-01-10'")
+    for day in (date(2023, 1, 10), date(2023, 1, 5)):
+        with pytest.raises(psycopg.errors.RaiseException, match="no rows for 2023-01-10"), january.transaction():
+            january.execute(CALL, [day])
+
+
+def test_a_device_that_is_not_in_devices_fails(january: psycopg.Connection) -> None:
+    """Unknown is only for the events without a device."""
+    january.execute("DELETE FROM devices")
+    with pytest.raises(psycopg.errors.NotNullViolation), january.transaction():
+        january.execute(CALL, [LAST])
+
+
+def test_the_backfill_replaces_the_table(january: psycopg.Connection) -> None:
+    before = contents(january)
+    january.execute("INSERT INTO user_devices_cumulated VALUES (0, 'Chrome', '{}', '2022-12-31')")
+    january.execute(BACKFILL.read_text())
+    assert contents(january) == before
+
+
+def test_an_empty_source_fails(january: psycopg.Connection) -> None:
+    january.execute("DELETE FROM events")
+    for sql in (BACKFILL.read_text(), "CALL load_user_devices_cumulated('2023-01-01')"):
+        with pytest.raises(psycopg.errors.RaiseException, match="events has no rows"), january.transaction():
+            january.execute(sql)

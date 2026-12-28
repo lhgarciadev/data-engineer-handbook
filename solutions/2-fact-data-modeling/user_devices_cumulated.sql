@@ -1,7 +1,7 @@
 -- Homework 2. The days on which each user was active, by browser.
 
 -- Grain: one row per user, browser and snapshot, from the first day that the user was seen with that browser.
--- A snapshot is the history as it was known at the end of a day, so a query must always filter by one.
+-- A snapshot is the history until that day, so a query must always filter by one.
 CREATE TABLE user_devices_cumulated (
     -- Not BIGINT as in the course: the ids go up to 2^64, and half of the users do not fit.
     user_id numeric,
