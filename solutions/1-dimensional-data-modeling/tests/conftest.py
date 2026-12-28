@@ -4,6 +4,7 @@ from pathlib import Path
 import psycopg
 import pytest
 
+SOLUTION = Path(__file__).parents[1]
 COURSE = Path(__file__).parents[3] / "intermediate-bootcamp/materials/1-dimensional-data-modeling"
 
 
@@ -32,3 +33,17 @@ def db() -> Iterator[psycopg.Connection]:
         connection.execute("SET LOCAL search_path = pair_test, public")
         yield connection
         connection.rollback()
+
+
+@pytest.fixture
+def players(db: psycopg.Connection) -> psycopg.Connection:
+    """The empty table and its load."""
+    for name in ("players.sql", "load_players.sql"):
+        db.execute((SOLUTION / name).read_text())
+    return db
+
+
+@pytest.fixture
+def all_seasons(players: psycopg.Connection) -> psycopg.Connection:
+    players.execute((SOLUTION / "backfill_players.sql").read_text())
+    return players
