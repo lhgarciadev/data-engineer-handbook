@@ -2,9 +2,12 @@
 
 import concurrent.futures
 import json
+import os
 import pathlib
+import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
 GUARD = pathlib.Path(__file__).parents[1] / "scripts" / "git-guard.py"
@@ -109,6 +112,28 @@ class GitGuard(unittest.TestCase):
             self.assertEqual(run(json.dumps(SHAPES["cursor"](command))).returncode, 2, command)
         self.assertTrue(is_blocked("antigravity", run('{"toolCall": broken')))
         self.assertTrue(is_blocked("antigravity", run(json.dumps(SHAPES["antigravity"]("gh api repos/a/b -X")))))
+
+    def test_claude_code_finds_the_script_from_any_folder(self):
+        hook = json.loads((GUARD.parents[1] / "assets/claude-code.json").read_text(encoding="utf-8"))
+        command = hook["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        with tempfile.TemporaryDirectory() as folder:
+            project, outside = pathlib.Path(folder, "my project"), pathlib.Path(folder, "outside")
+            scripts = project / ".agents/skills/git-guard/scripts"
+            for path in (scripts, project / "sub", outside):
+                path.mkdir(parents=True)
+            shutil.copy(GUARD, scripts)
+            subprocess.run(["git", "init", "-q", project], check=True)
+            bare = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR" and not k.startswith("GIT_")}
+            claude = {**bare, "CLAUDE_PROJECT_DIR": str(project)}
+            # Without the variable, as in another agent that reads this file, the repo is still found from inside it.
+            for cwd, env in ((outside, claude), (project / "sub", claude), (project / "sub", bare)):
+                for typed, code in (("ls", 0), ("git reset --hard", 2)):
+                    with self.subTest(cwd=cwd.name, command=typed, variable="CLAUDE_PROJECT_DIR" in env):
+                        event = json.dumps({"tool_name": "Bash", "tool_input": {"command": typed}})
+                        result = subprocess.run(["bash", "-c", command], input=event, cwd=cwd, env=env,
+                                                capture_output=True, text=True)
+                        self.assertEqual(result.returncode, code, result.stderr)
+                        self.assertEqual("Blocked by git-guard" in result.stderr, code == 2)
 
 
 if __name__ == "__main__":

@@ -79,8 +79,8 @@ survive goes in a `.sql` file.
    without its pair in the other table. A gap that is known is accepted by its name, not with a condition. A load that
    builds on the period before fails without it, unless neither the table nor the source has anything earlier.
 3. **A test can tell the right logic from the simple mistake.** At least one case gives a different result with each. To
-   check it before the review, break the SQL on purpose in a copy of its files, one mistake at a time: a test must fail
-   each time, and not because the SQL no longer runs.
+   check it before the review, run the tests on a copy of the SQL without any mistake: all must pass. Then break the copy
+   on purpose, one mistake at a time: a test must fail each time, and not because the SQL no longer runs.
 4. **Tests get their connection from `load_once`,** or from a fixture that uses it, such as `db`. It loads the same
    tables only once and undoes what each test changes, so the course database stays as it was. A test must not commit.
 5. **Run the final query on the real data too,** and say in the PR what was checked and how many rows were wrong.
