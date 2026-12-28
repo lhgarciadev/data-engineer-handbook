@@ -80,6 +80,13 @@ def test_rerun_replaces_only_its_snapshot(scd: psycopg.Connection) -> None:
     assert scd.execute("SELECT s::text FROM players_scd AS s ORDER BY 1").fetchall() == before
 
 
+def test_nulls_are_refused(scd: psycopg.Connection) -> None:
+    """In a period, a null would be neither equal to nor different from the next season."""
+    for column in ("player_id", "scoring_class", "is_active", "start_season", "end_season", "current_season"):
+        with pytest.raises(psycopg.errors.NotNullViolation, match=column), scd.transaction():
+            scd.execute(f"UPDATE players_scd SET {column} = NULL WHERE player_name = 'Michael Jordan'")
+
+
 def test_a_season_that_players_does_not_have_is_refused(scd: psycopg.Connection) -> None:
     with pytest.raises(psycopg.errors.RaiseException, match="no rows for season 2023"):
         scd.execute("CALL load_players_scd(2023)")

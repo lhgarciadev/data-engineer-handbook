@@ -17,7 +17,7 @@ BEGIN
         player_id, player_name, scoring_class, is_active, start_season, end_season, current_season
     )
     -- 1. Mark the seasons that differ from the one before. In a player's first season LAG gives null, and
-    -- IS DISTINCT FROM counts it as a change; <> would give null and lose it.
+    -- IS DISTINCT FROM marks it as a change, so periods count from 1. With <> they would count from 0.
     WITH changes AS (
         SELECT
             player_id,
