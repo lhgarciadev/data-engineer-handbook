@@ -45,8 +45,8 @@ the order of `season_stats`. Do not use it.
 `git-guard`, and destructive git commands are not blocked.
 
 - `make setup`: once per clone. Installs the tools, turns on the git hooks and points `gh` at this fork.
-- `claude plugin install mattpocock-skills@claude-plugins-official --scope project`: once per clone, in Claude Code. It
-  has the review of rule 6.
+- `claude plugin install mattpocock-skills@claude-plugins-official --scope project`: once per clone, in the terminal.
+  It has the review of step 6 of *How work moves here*.
 - `make db`: starts the course database and waits for it. Needs Docker.
 - `make check`: every gate. The pre-push hook runs it.
 - `make format`: formats the SQL and the Python.
@@ -57,18 +57,18 @@ survive goes in a `.sql` file.
 ## How work moves here
 
 1. **One step of the module, one branch, one PR.** The course is the spec, so there is no `/to-spec` or `/to-tickets`.
-2. **Every table states its grain,** and has tests for duplicates, nulls and a safe rerun. An `ELSE` never decides for a
-   null: write the condition of each case.
+2. **Every table states its grain,** and has tests for duplicates, nulls and a safe rerun. A null never falls into
+   an `ELSE` that gives it a real value: handle it first, or write the condition of each case.
 3. **A test can tell the right logic from the simple mistake.** At least one case gives a different result with each. To
-   check it before the review, break the code on purpose in a copy, one mistake at a time: a test must fail each time, and
-   not because the SQL no longer runs.
+   check it before the review, break the SQL on purpose in a copy of its files, one mistake at a time: a test must fail
+   each time, and not because the SQL no longer runs.
 4. **Tests get their connection from `load_once`,** or from a fixture that uses it, such as `db`. It loads the same
    tables only once and undoes what each test changes, so the course database stays as it was. A test must not commit.
 5. **Run the final query on the real data too,** and say in the PR what was checked and how many rows were wrong.
 6. **Done means `make check` passes.** Then run `/mattpocock-skills:code-review main` and say in the PR what it found.
 7. **A person merges.**
 8. **A wrong decision of the agent is written down when someone notices it,** in the same PR, in its own table of
-   `docs/kit-needs.md`. The errors of the course go in the table of its module, above.
+   `docs/kit-needs.md`. The errors of the course go in the table of *The module*.
 9. **`docs/kit-needs.md` is read when a module starts and updated when it ends.** Before starting, confirm its forecast and
    propose what to add. When something is missing or fails twice, add a row without being asked. A finding that helps other
    projects is proposed as an anonymous issue for the kit, `lhgarciadev/claude-skills`, created only after a person
