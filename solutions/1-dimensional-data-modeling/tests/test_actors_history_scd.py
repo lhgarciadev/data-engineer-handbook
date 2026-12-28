@@ -22,38 +22,20 @@ def snapshot(connection: psycopg.Connection, year: int) -> list[tuple]:
     return connection.execute(query, [year]).fetchall()
 
 
-def damage(connection: psycopg.Connection, year: int) -> None:
-    """Wrong values, and a period that no right load produces."""
-    connection.execute("UPDATE actors_history_scd SET quality_class = 'bad' WHERE current_year = %s", [year])
-    connection.execute(
-        """
-        INSERT INTO actors_history_scd
-        SELECT actorid, actor, quality_class, is_active, 1900, 1900, current_year
-        FROM actors_history_scd WHERE actor = 'Al Pacino' AND current_year = %s AND start_date = 1971
-        """,
-        [year],
-    )
-
-
 def test_a_change_of_class_or_activity_opens_a_period(scd: psycopg.Connection) -> None:
     rows = scd.execute(
         """
         SELECT quality_class::text, is_active, start_date, end_date
-        FROM actors_history_scd WHERE actor = 'Al Pacino' AND current_year = 1981 ORDER BY start_date
+        FROM actors_history_scd WHERE actor = 'Jane Fonda' AND current_year = 1981 ORDER BY start_date
         """
     ).fetchall()
     assert rows == [
         ("good", True, 1971, 1971),
-        ("star", True, 1972, 1972),
-        ("good", True, 1973, 1973),
-        ("star", True, 1974, 1974),
-        ("good", True, 1975, 1975),
-        ("good", False, 1976, 1976),  # only is_active changes
-        ("bad", True, 1977, 1977),
-        ("bad", False, 1978, 1978),
-        ("good", True, 1979, 1979),
-        ("average", True, 1980, 1980),
-        ("average", False, 1981, 1981),
+        ("average", True, 1972, 1972),
+        ("bad", True, 1973, 1973),
+        ("bad", False, 1974, 1975),  # without looking at is_active, the periods around this one would be joined
+        ("bad", True, 1976, 1976),
+        ("average", True, 1977, 1981),
     ]
 
 
@@ -88,9 +70,9 @@ def test_consecutive_periods_are_different(scd: psycopg.Connection) -> None:
 
 
 def test_nulls_are_refused(scd: psycopg.Connection) -> None:
-    for column in ("actorid", "quality_class", "is_active", "start_date", "end_date", "current_year"):
+    for column in ("actorid", "actor", "quality_class", "is_active", "start_date", "end_date", "current_year"):
         with pytest.raises(psycopg.errors.NotNullViolation, match=f'column "{column}"'), scd.transaction():
-            scd.execute(f"UPDATE actors_history_scd SET {column} = NULL WHERE actor = 'Al Pacino'")
+            scd.execute(f"UPDATE actors_history_scd SET {column} = NULL WHERE actor = 'Jane Fonda'")
 
 
 def test_the_incremental_load_gives_the_same_as_the_full_one(scd: psycopg.Connection) -> None:
@@ -113,13 +95,26 @@ def test_year_by_year_ends_in_the_same_place(scd: psycopg.Connection) -> None:
 
 @pytest.mark.parametrize("load", ["load_actors_history_scd", "load_actors_history_scd_incremental"])
 def test_rerun_replaces_only_its_snapshot(scd: psycopg.Connection, load: str) -> None:
-    previous = snapshot(scd, 1981)
-    scd.execute(f"CALL {load}(1982)")
-    first = snapshot(scd, 1982)
-    damage(scd, 1982)
-    scd.execute(f"CALL {load}(1982)")
-    assert snapshot(scd, 1982) == first
-    assert snapshot(scd, 1981) == previous
+    """The one before and the one after must stay."""
+    scd.execute("CALL load_actors_history_scd(1980)")
+    scd.execute("CALL load_actors_history_scd(1982)")
+    before = scd.execute("SELECT s::text FROM actors_history_scd AS s ORDER BY 1").fetchall()
+    scd.execute("UPDATE actors_history_scd SET quality_class = 'bad' WHERE current_year = 1981")
+    # A wrong period that the right load does not produce: updating the matching rows would leave it there.
+    scd.execute(
+        """
+        INSERT INTO actors_history_scd
+        SELECT actorid, actor, quality_class, is_active, 1900, 1900, current_year
+        FROM actors_history_scd WHERE actor = 'Jane Fonda' AND current_year = 1981 AND start_date = 1971
+        """
+    )
+    scd.execute(f"CALL {load}(1981)")
+    assert scd.execute("SELECT s::text FROM actors_history_scd AS s ORDER BY 1").fetchall() == before
+
+
+def test_a_repeated_period_is_refused(scd: psycopg.Connection) -> None:
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        scd.execute("INSERT INTO actors_history_scd SELECT * FROM actors_history_scd WHERE actor = 'Jane Fonda'")
 
 
 @pytest.mark.parametrize("load", ["load_actors_history_scd", "load_actors_history_scd_incremental"])
