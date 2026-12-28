@@ -36,6 +36,9 @@ WRAPPERS = {
     "xargs": ("-E", "-I", "-L", "-P", "-a", "-d", "-n", "-s", "--arg-file", "--delimiter", "--max-args",
               "--max-chars", "--max-procs", "--process-slot-var"),
 }
+MISE_OPTIONS_WITH_VALUE = ("-C", "-E", "-j", "--cd", "--env", "--jobs")
+MISE_EXEC = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+MISE_EXEC.add_argument("-c", "--command")
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
 VERIFIED_COMMANDS = {"commit", "push", "merge", "rebase", "cherry-pick", "revert", "am", "pull"}
 
@@ -123,6 +126,18 @@ def takes_next_word(option, with_value):
     return bool(found) and found[0] == len(option) - 1
 
 
+def mise_command(words):
+    """Return the command that `mise exec` runs, or None for any other subcommand."""
+    rest = words[1:]
+    while rest and rest[0].startswith("-"):
+        rest = rest[2 if takes_next_word(rest[0], MISE_OPTIONS_WITH_VALUE) else 1:]
+    if not rest or rest[0] not in {"exec", "x"}:
+        return None
+    end = rest.index("--") if "--" in rest else len(rest)
+    text = MISE_EXEC.parse_known_args(rest[1:end])[0].command
+    return rest[end + 1:] if text is None else ["sh", "-c", text]
+
+
 def strip_prefix(words):
     """Drop variable assignments and wrappers such as sudo, with their options, so the program comes first."""
     while words:
@@ -135,6 +150,11 @@ def strip_prefix(words):
                 words = words[2 if takes_next_word(words[0], WRAPPERS[name]) else 1:]
             if name == "timeout":
                 words = words[1:]  # the time limit
+        elif name == "mise":
+            inner = mise_command(words)
+            if inner is None:
+                break
+            words = inner
         else:
             break
     return words
