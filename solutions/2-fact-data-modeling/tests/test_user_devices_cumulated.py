@@ -1,6 +1,5 @@
 """The active days of each user and browser, on all the events: January 2023."""
 
-from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
@@ -9,10 +8,6 @@ import pytest
 
 BACKFILL = Path(__file__).parents[1] / "backfill_user_devices_cumulated.sql"
 FIRST, LAST = date(2023, 1, 1), date(2023, 1, 31)
-SOURCES = (
-    "CREATE TABLE events AS SELECT * FROM public.events",
-    "CREATE TABLE devices AS SELECT * FROM public.devices",
-)
 CALL = "CALL load_user_devices_cumulated(%s)"
 
 # Every snapshot, from the events and without the one of the day before.
@@ -25,22 +20,6 @@ EXPECTED = """
     FROM active INNER JOIN generate_series(%s::date, %s::date, interval '1 day') AS snapshot ON day <= snapshot
     GROUP BY user_id, browser_type, snapshot ORDER BY user_id, browser_type, snapshot
 """
-
-
-@pytest.fixture
-def empty(load_once: Callable[..., psycopg.Connection]) -> psycopg.Connection:
-    """The empty table and its load, on copies that hide the course tables."""
-    return load_once(*SOURCES, "user_devices_cumulated.sql", "load_user_devices_cumulated.sql")
-
-
-@pytest.fixture
-def january(load_once: Callable[..., psycopg.Connection]) -> psycopg.Connection:
-    return load_once(
-        *SOURCES,
-        "user_devices_cumulated.sql",
-        "load_user_devices_cumulated.sql",
-        "backfill_user_devices_cumulated.sql",
-    )
 
 
 def contents(connection: psycopg.Connection) -> list[tuple]:
