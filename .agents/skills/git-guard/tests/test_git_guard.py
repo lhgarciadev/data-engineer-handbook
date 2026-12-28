@@ -46,6 +46,21 @@ BLOCKED = [
     "echo $(git stash drop)", 'echo "$(git stash drop)"', "/usr/bin/git reset --hard", "git status\ngit reset --hard",
     "git \\\n reset --hard", "if true; then git reset --hard; fi", "(git reset --hard)", 'eval "git reset --hard"',
     'git commit -F - <<EOF\ntext\nEOF\ngit reset --hard',
+    "sudo -u ana git reset --hard", "sudo -uroot git reset --hard", "sudo -nu ana git reset --hard",
+    "sudo --user ana git reset --hard", "/usr/bin/sudo git reset --hard", "env -u X git reset --hard",
+    "env -i A=1 git reset --hard", "echo main | xargs -n 1 git branch -D", "timeout 60 git push --force",
+    "timeout -k 5 60 git reset --hard", "timeout -sKILL 60 git reset --hard", "timeout --signal=INT 1m gh pr merge 3",
+    "sudo timeout 60 git reset --hard", "nice -n 5 git reset --hard", "nice git stash drop",
+    "stdbuf -oL git reset --hard", "stdbuf -o L git reset --hard", "setsid git reset --hard",
+    "timeout 60 bash -c 'git reset --hard'",
+    "git config core.hooksPath /tmp/x", "git config --local core.hooksPath ~/hooks", "git config core.hooksPath ''",
+    "git config core.hooksPath ../other", "git config set core.hooksPath /tmp/x", "git config core.hooksPath $HOME/x",
+    "git config core.hooksPath /dev/null", "git config core.hooksPath a/../../x",
+    "git config core.hooksPath 2>/dev/null /tmp/x", "git config core.hooksPath /tmp/x 2> /dev/null",
+    "git config 2>/dev/null unset core.hooksPath", 'git config core.hooksPath "$PWD/.githooks"',
+    "FOO=/tmp/timeout git reset --hard", "echo main | xargs --max-lines git branch -D",
+    "until git push --force; do sleep 5; done", "while ! git push --force; do sleep 5; done",
+    "if false; then ls; elif git reset --hard; then ls; fi",
 ]
 ALLOWED = [
     "git push", "git push -u origin feat/x", "git push -n", "git status", "git commit -m 'never git push --force'",
@@ -63,6 +78,14 @@ ALLOWED = [
     "gh api repos/a/b/issues/3/comments -f body='see /pulls/3/merge'", "gh api -X DELETE repos/a/b/issues/3/labels/x",
     "gh pr create --title 'fix: merge' --body merge", "grep -rn 'git reset --hard' docs", 'echo "git stash drop"',
     "ls -la", "npm test",
+    "timeout 60 git push", "timeout 60 npm test", "sudo -u ana git status", "env -u X git status", "nice -n 5 make",
+    "timeout 60 git commit -m 'never git reset --hard'", "timeout --help", "sudo -l", "xargs -n 1 echo",
+    "git config core.hooksPath", "git config --get core.hooksPath", "git config get core.hooksPath",
+    "git config core.hooksPath templates/githooks", "git config --local core.hooksPath .husky/_",
+    "git config set core.hooksPath ./.githooks", "git config core.hooksPath 2>/dev/null",
+    "git config core.hooksPath 2> /dev/null", "git config --get core.hooksPath >/tmp/x 2>&1",
+    "git config --get core.hooksPath # check the setting", "git config core.hooksPath node_modules/@acme/hooks",
+    "git config core.hooksPath 'git hooks'", "until git push; do sleep 5; done",
     "git log --oneline | head -5", "git worktree remove ../x",
     'git commit -m "$(cat <<\'EOF\'\nfix: explain it\n\nNever run git push --force; it\'s unsafe\nEOF\n)"',
 ]
@@ -122,8 +145,9 @@ class GitGuard(unittest.TestCase):
             for path in (scripts, project / "sub", outside):
                 path.mkdir(parents=True)
             shutil.copy(GUARD, scripts)
-            subprocess.run(["git", "init", "-q", project], check=True)
             bare = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR" and not k.startswith("GIT_")}
+            # A push from a worktree sets GIT_DIR, and with it this would change the real repo.
+            subprocess.run(["git", "init", "-q", project], check=True, env=bare)
             claude = {**bare, "CLAUDE_PROJECT_DIR": str(project)}
             # Without the variable, as in another agent that reads this file, the repo is still found from inside it.
             for cwd, env in ((outside, claude), (project / "sub", claude), (project / "sub", bare)):

@@ -21,7 +21,21 @@ import sys
 
 ASK = "Ask the person to run it."
 SHELLS = {"bash", "sh", "zsh", "dash"}
-WRAPPERS = {"sudo", "command", "env", "nohup", "time", "exec", "xargs", "then", "do", "else", "if", "!", "{"}
+# Words that run the command after them, each with its options that take the next word as their value.
+WRAPPERS = {
+    **dict.fromkeys(("command", "nohup", "setsid", "if", "elif", "then", "else", "while", "until", "do", "!", "{"),
+                    ()),
+    "sudo": ("-C", "-D", "-R", "-T", "-U", "-g", "-h", "-p", "-r", "-t", "-u", "--chdir", "--close-from", "--chroot",
+             "--command-timeout", "--other-user", "--group", "--host", "--prompt", "--role", "--type", "--user"),
+    "env": ("-C", "-a", "-f", "-u", "--argv0", "--chdir", "--file", "--unset"),
+    "exec": ("-a",),
+    "nice": ("-n", "--adjustment"),
+    "stdbuf": ("-e", "-i", "-o", "--error", "--input", "--output"),
+    "time": ("-f", "-o", "--format", "--output"),
+    "timeout": ("-k", "-s", "--kill-after", "--signal"),
+    "xargs": ("-E", "-I", "-L", "-P", "-a", "-d", "-n", "-s", "--arg-file", "--delimiter", "--max-args",
+              "--max-chars", "--max-procs", "--process-slot-var"),
+}
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"}
 VERIFIED_COMMANDS = {"commit", "push", "merge", "rebase", "cherry-pick", "revert", "am", "pull"}
 
@@ -101,13 +115,28 @@ def split_commands(text):
     yield words
 
 
+def takes_next_word(option, with_value):
+    """Say if the value of this option is the next word: in `-nu ana` it is, in `-uana` and `--user=ana` it is not."""
+    if option.startswith("--"):
+        return option in with_value
+    found = [i for i, letter in enumerate(option) if f"-{letter}" in with_value]
+    return bool(found) and found[0] == len(option) - 1
+
+
 def strip_prefix(words):
-    """Drop variable assignments and wrappers such as sudo, so the program comes first."""
-    while words and (re.match(r"^\w+=", words[0]) or words[0] in WRAPPERS):
-        wrapper = words[0] in WRAPPERS
-        words = words[1:]
-        while wrapper and words and words[0].startswith("-"):
+    """Drop variable assignments and wrappers such as sudo, with their options, so the program comes first."""
+    while words:
+        name = words[0].rsplit("/", 1)[-1]
+        if re.match(r"^\w+=", words[0]):
             words = words[1:]
+        elif name in WRAPPERS:
+            words = words[1:]
+            while words and words[0].startswith("-"):
+                words = words[2 if takes_next_word(words[0], WRAPPERS[name]) else 1:]
+            if name == "timeout":
+                words = words[1:]  # the time limit
+        else:
+            break
     return words
 
 
@@ -120,6 +149,19 @@ def has_flag(args, short="", *long):
         if short and re.match(r"^-[A-Za-z]+$", arg) and short in arg:
             return True
     return False
+
+
+def only_arguments(args):
+    """Drop `2>/dev/null`, `> file` and a comment at the end, which the program does not get."""
+    kept, skip_next = [], False
+    for arg in args:
+        if arg.startswith("#"):
+            break
+        redirection = re.match(r"^\d*(?:>>?|<)(.*)$", arg)
+        if not redirection and not skip_next:
+            kept.append(arg)
+        skip_next = bool(redirection) and not redirection[1]
+    return kept
 
 
 def check_git(words):
@@ -143,9 +185,16 @@ def check_git(words):
                 return "it skips the git hooks"
             if re.match(r"^-[a-zA-Z]*[mFCc]$", arg) or not arg.startswith("-"):
                 break
-    if sub == "config" and any(a.lower() == "core.hookspath" for a in args):
-        if has_flag(args, "", "--unset", "--unset-all") or "unset" in args or "/dev/null" in args:
+    if sub == "config":
+        args = only_arguments(args)
+        keys = [i for i, arg in enumerate(args) if arg.lower() == "core.hookspath"]
+        if keys and (has_flag(args, "", "--unset", "--unset-all") or args[0] == "unset"):
             return "it turns the git hooks off"
+        # Without a value, it only reads the setting. The guard does not know where the repo is: only a relative path
+        # is sure to stay inside.
+        value = args[keys[0] + 1] if keys and len(args) > keys[0] + 1 else None
+        if value is not None and (not value or re.search(r"^[/~]|[$`]", value) or ".." in value.split("/")):
+            return "the git hooks could come from outside the repo; use a path relative to its root"
     if sub == "push":
         if has_flag(args, "f", "--force", "--force-with-lease", "--mirror", "--prune"):
             return "it rewrites or deletes remote history"
