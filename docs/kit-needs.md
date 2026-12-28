@@ -26,12 +26,25 @@ their files and homework: confirm it when the module starts.
 | Module 1 | SQLFluff does not look inside a procedure: the body is text between `$$`. Most of the logic here is there, and only the tests check it | **To the kit,** as a limit of the template |
 | Module 1 | Passing tests were not enough: in the 6 PRs, the review found something that they did not see. Introducing mistakes on purpose shows part of it before: the 41 of the module take under a minute. It does not replace the review, which thinks of other mistakes | **To the kit,** as a step before the review. Here it was a script outside the repo |
 | Module 1 | Two reviewers in parallel used the same temporary folder, and one deleted the copy of the other. Another one, told not to change the database, committed a schema to it | **To the kit:** a folder for each one, and check what they left |
-| Setup | No skill covers modeling in SQL: grain, SCD, cumulative tables | Candidate for a skill. Decide after module 2, with two modules of evidence |
+| Setup | No skill covers modeling in SQL: grain, SCD, cumulative tables | **Not a skill for now.** `data-engineering-skills` had one for SQL and one for modeling, retired on 2026-12-24: in 54 cases without them, the model made no wrong decision. Those were separate questions, not a whole project. What can go there is a short rule, for a decision that the agent repeats in the next table. Decide after module 2 |
 | Module 1 | What the skill would have to ask before modeling, because each one gave wrong rows without an error: what a row means (43,370 rows of `game_details` are players who did not play), who identifies a person (at least 10 names are two people, and 8 people have two names), and the types (an average as `REAL` misses the limit in 58 cases) | Evidence for the skill |
 | Module 1 | What the skill would have to ask of a load: a rerun replaces only its part, missing data fails, no `ELSE` hides a null, and an incremental load is compared with the full one | Evidence for the skill |
 | Setup | In a fork, `gh` can send PRs and issues to the original repo. The hook only stops pushes | **To the kit,** in its route of an existing repo. In module 1, 6 PRs went to the fork with `--repo` and the default of `make setup` |
 | Setup | Course SQL can run without errors and be wrong: 10,928 of 12,869 classifications | Stays here. The kit already asks for tests that tell the right logic from the simple mistake |
 | Setup | Failures of the hooks and the guard | Reported to the kit |
+
+## Wrong decisions of the agent
+
+Only what the agent decided wrong in its own code, not the errors of the course. One row for each kind of mistake: when it
+happens again, add the place to its row.
+
+| Mistake | Where | Right decision | Who noticed |
+|---|---|---|---|
+| An `ELSE` gave a real value to a null | **Three times.** `players` and `actors`: without points or ratings, the class was `bad`. After correcting both, the graph: without a result, the visitor won | Write the condition of each case. Now in rule 2 of `AGENTS.md` | The review, before each merge |
+| A load accepted a source without data | Once, in the graph. The load of `actors` already failed in that case | Fail, so the rerun leaves what was there | The review, before the merge |
+
+**A mistake that happens again after its rule exists** is the evidence for a rule in `data-engineering-skills`, with a case
+that fails without it.
 
 ## How a finding improves the kit
 
