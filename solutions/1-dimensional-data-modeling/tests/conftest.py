@@ -5,7 +5,9 @@ from uuid import uuid4
 
 import psycopg
 import pytest
+from psycopg.pq import TransactionStatus
 
+OPEN = (TransactionStatus.INTRANS, TransactionStatus.INERROR)
 SOLUTION = Path(__file__).parents[1]
 COURSE = Path(__file__).parents[3] / "intermediate-bootcamp/materials/1-dimensional-data-modeling"
 
@@ -49,8 +51,10 @@ def loaded() -> Iterator[dict[tuple[str, ...], psycopg.Connection]]:
 def load_once(loaded: dict[tuple[str, ...], psycopg.Connection]) -> Iterator[Callable[..., psycopg.Connection]]:
     """Run some steps, files of the solution or SQL, only the first time that a test asks for them.
 
-    Each test starts from the result of those steps: what it changes is undone when it ends.
+    Each test starts from the result of those steps: what it changes in the tables is undone when it ends. Sequences
+    and the settings of the connection are not: a test must not depend on them, nor end the transaction.
     """
+    used: set[tuple[str, ...]] = set()
     with ExitStack() as undo:
 
         def load(*steps: str) -> psycopg.Connection:
@@ -64,12 +68,20 @@ def load_once(loaded: dict[tuple[str, ...], psycopg.Connection]) -> Iterator[Cal
                     raise
                 loaded[steps] = connection
             connection = loaded[steps]
+            used.add(steps)
             undo.enter_context(connection.transaction(force_rollback=True))
             # A procedure that ran before remembers the course table, and would not see a copy that hides it.
             connection.execute("DISCARD PLANS")
             return connection
 
         yield load
+
+        # Without this, the tests after it would fail, and not the one that did it.
+        if any(loaded[steps].info.transaction_status not in OPEN for steps in used):
+            undo.pop_all()
+            for steps in used:
+                loaded.pop(steps).close()
+            pytest.fail("the test ended the transaction of load_once")
 
 
 @pytest.fixture

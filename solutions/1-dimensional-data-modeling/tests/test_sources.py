@@ -28,5 +28,7 @@ def test_source_has_the_values_the_loads_need(db: psycopg.Connection, table: str
 
 def test_new_tables_stay_out_of_the_course_schema(db: psycopg.Connection) -> None:
     db.execute("CREATE TABLE players (player_name TEXT)")
-    row = db.execute("SELECT 'players'::regclass::oid = to_regclass(current_schema() || '.players')::oid").fetchone()
-    assert row == (True,)
+    schema = db.execute(
+        "SELECT relnamespace::regnamespace::text FROM pg_class WHERE oid = 'players'::regclass"
+    ).fetchone()
+    assert schema is not None and schema[0].startswith("pair_test_")
