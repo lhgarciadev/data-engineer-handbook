@@ -8,20 +8,6 @@ import pytest
 SOLUTION = Path(__file__).parents[1]
 
 
-@pytest.fixture
-def players(db: psycopg.Connection) -> psycopg.Connection:
-    """The empty table and its load."""
-    for name in ("players.sql", "load_players.sql"):
-        db.execute((SOLUTION / name).read_text())
-    return db
-
-
-@pytest.fixture
-def all_seasons(players: psycopg.Connection) -> psycopg.Connection:
-    players.execute((SOLUTION / "backfill_players.sql").read_text())
-    return players
-
-
 def test_history_survives_the_years_without_games(all_seasons: psycopg.Connection) -> None:
     rows = all_seasons.execute(
         """
