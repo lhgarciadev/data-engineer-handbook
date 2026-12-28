@@ -8,21 +8,6 @@ import pytest
 SOLUTION = Path(__file__).parents[1]
 
 
-@pytest.fixture
-def actors(db: psycopg.Connection) -> psycopg.Connection:
-    """The empty table, its load, and a copy of the films that hides the course table."""
-    db.execute("CREATE TABLE actor_films AS SELECT * FROM public.actor_films WHERE year <= 1982")
-    for name in ("actors.sql", "load_actors.sql"):
-        db.execute((SOLUTION / name).read_text())
-    return db
-
-
-@pytest.fixture
-def all_years(actors: psycopg.Connection) -> psycopg.Connection:
-    actors.execute((SOLUTION / "backfill_actors.sql").read_text())
-    return actors
-
-
 def test_films_add_up_and_the_class_survives_the_years_without_them(all_years: psycopg.Connection) -> None:
     rows = all_years.execute(
         """
