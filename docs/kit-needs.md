@@ -1,15 +1,16 @@
 # What each module needs from the kit
 
 The kit is the set of skills, hooks and checks this fork was set up with. This page says what to add before each module and
-what the module can teach the kit, and keeps the wrong decisions of the agent. Module 1 is done. Everything about future
-modules is a forecast, made on 2026-12-27 from their files and homework: confirm it when the module starts.
+what the module can teach the kit, and keeps the wrong decisions of the agent. Module 1 is done, and module 2 is in
+progress. Everything about future modules is a forecast, made on 2026-12-27 from their files and homework: confirm it when
+the module starts.
 
 ## Before each module
 
 | Module | What it brings | Add to this repo | What it can teach the kit |
 |---|---|---|---|
 | 1. Dimensional modeling, done | SQL on Postgres: cumulative tables, SCD type 2, graph | Nothing was missing | What is in *Found so far* |
-| 2. Fact modeling | SQL on Postgres: deduplication, date lists as bits, monthly arrays loaded day by day. The sources repeat rows: 3,887 of 7,774 in `devices` and 8,415 of 16,830 in `events`, where 3,048 have no `user_id`. The traps of `game_details` are in step 5 of `AGENTS.md` | Move `load_once` from the tests of module 1 to `solutions/conftest.py`, to share it | Whether the same rules serve a second module: grain, safe rerun, late day |
+| 2. Fact modeling, in progress | SQL on Postgres: deduplication, date lists as bits, monthly arrays loaded day by day. Confirmed on 2026-12-28. `events` and `devices` have every row twice; 1,524 of the 8,415 different events have no `user_id`. What the forecast did not see is in *The modules* of `AGENTS.md` | `load_once` moved to `solutions/conftest.py`, to share it. Nothing else was missing | Whether the same rules serve a second module: grain, safe rerun, late day |
 | 3. Spark | PySpark jobs, bucketed joins, tests with invented data. Two SQL queries move to Spark | `spark-`, `python-` and `project-structure-data-engineering`; `quality-check`, types and coverage for the Python | How to check that two engines give the same rows. Whether the Spark skill helps |
 | 4. Flink | A streaming job with sessions by IP address and host, and a `.env` | `data-engineering`, because it joins several components; `security-and-hardening`, for credentials and IP addresses | The kit has nothing for streaming: late events, state, restarts |
 | 4. Analytical patterns | SQL: state changes, `GROUPING SETS`, windows. Uses the tables of module 1 | Nothing more | Whether tests of module 1 protect a later consumer |
@@ -43,6 +44,8 @@ happens again, add the place to its row. The rows of module 1 were taken from it
 | An `ELSE` gave a real value to a null | **Three times.** `players` and `actors`: without points or ratings, the class was `bad`. After correcting both, the graph: without a result, the visitor won | Write the condition of each case. Now in step 2 of *How work moves here*, in `AGENTS.md` | The review of `actors`. That of `players` had missed it, so it was already merged. The graph was corrected before its merge |
 | A load accepted a source without data | Once, in the graph. The load of `actors` already failed in that case | Fail, so the rerun leaves what was there | The review, before the merge |
 | The guard against skipped periods looked at the source, not at what is loaded | Once, in `players`: a season could be skipped when the source no longer had the old ones | Compare with the last season loaded | The review, before the merge |
+| The test of a rerun passed with a wrong load, because it ran over an untouched table | **Three times.** The incremental SCD of `players`, the snapshots of both SCD, and `game_details_deduped` in module 2 | Change the table and add a row that is not in the source before the rerun. Now in step 2 of *How work moves here*, in `AGENTS.md` | The review, before the merge each time |
+| The evidence of a decision was stated as stronger than it was | Once, in `game_details_deduped`: the total of a team was given as the reason for seven rows, and it only decides one | Say which rows the evidence decides and which are inferred | The review, before the merge |
 | `DISTINCT ON` hid a contradiction | Once, in the graph: of two different rows for a player and game, one was lost | Use `DISTINCT` and let the key refuse the second row | The review, before the merge |
 
 **When a mistake happens twice, it gets a rule in `AGENTS.md`.** If it happens again with that rule, or in another project,
