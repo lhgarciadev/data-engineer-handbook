@@ -30,7 +30,7 @@ Claude is the senior half of the pair. The goal is to finish the work and unders
 
 | Step | Course files, in `lecture-lab/` | Correct before using |
 |---|---|---|
-| 1. Cumulative table | `players.sql`, `pipeline_query.sql` | The insert does not fill `years_since_last_active`, so it fails |
+| 1. Cumulative table | `players.sql`, `pipeline_query.sql` | The insert does not fill `years_since_last_active`, so it fails. `player_name` mixes two people in at least 10 names, here and in steps 2 and 3: use `player_id` |
 | 2. Full SCD type 2 | `scd_generation_query.sql`, `players_scd_table.sql` | The query ignores changes of `is_active` |
 | 3. Incremental SCD | `incremental_scd_query.sql` | Missing `;` after the type. It reads `players_scd` and `end_season`; the table is `players_scd_table`, with `end_date` |
 | 4. Homework | `../homework/homework.md` | 8,508 of 9,447 actors have a gap between their first and last film. Up to 2021, the last year of the data, 9,406 have some year without films |
