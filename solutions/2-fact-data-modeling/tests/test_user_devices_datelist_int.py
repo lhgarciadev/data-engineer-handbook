@@ -7,7 +7,7 @@ import psycopg
 import pytest
 
 LAST = date(2023, 1, 31)
-WEEK = "bit_count(datelist_int & B'1111111'::bit(32))"
+DAYS_IN_LAST_WEEK = "bit_count(datelist_int & B'1111111'::bit(32))"
 
 
 @pytest.fixture
@@ -26,9 +26,11 @@ def by_hand(load_once: Callable[..., psycopg.Connection]) -> psycopg.Connection:
         ([100, 64, 32, 2, 0], "101" + "0" * 29),
         ([1, 1], "01" + "0" * 30),  # with SUM, the day of the snapshot
         (range(31, -1, -1), "1" * 32),
+        ([-1, 0], "1" + "0" * 31),  # a day after the snapshot is left out
+        ([], None),
     ],
 )
-def test_each_day_has_its_bit(by_hand: psycopg.Connection, days_ago: list[int], bits: str) -> None:
+def test_each_day_has_its_bit(by_hand: psycopg.Connection, days_ago: list[int], bits: str | None) -> None:
     days = [LAST - timedelta(days=n) for n in days_ago]
     by_hand.execute("INSERT INTO user_devices_cumulated VALUES (1, 'Chrome', %s, %s)", [days, LAST])
     assert by_hand.execute("SELECT datelist_int::text FROM user_devices_datelist_int").fetchall() == [(bits,)]
@@ -59,7 +61,10 @@ def test_the_users_of_the_last_week_are_those_of_the_events(january: psycopg.Con
         "SELECT count(DISTINCT user_id) FROM events WHERE event_time::date BETWEEN '2023-01-25' AND %s", [LAST]
     ).fetchone()
     assert source == (551,)
-    query = f"SELECT count(DISTINCT user_id) FROM user_devices_datelist_int WHERE snapshot_date = %s AND {WEEK} > 0"
+    query = f"""
+        SELECT count(DISTINCT user_id) FROM user_devices_datelist_int
+        WHERE snapshot_date = %s AND {DAYS_IN_LAST_WEEK} > 0
+    """
     assert january.execute(query, [LAST]).fetchone() == source
 
 

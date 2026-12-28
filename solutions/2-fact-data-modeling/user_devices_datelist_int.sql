@@ -15,6 +15,7 @@ SELECT
     (
         -- B'1'::bit(32) is a one and 31 zeros: the day of the snapshot. Each day before it moves the one a place.
         -- BIT_OR and not SUM as in the course: with SUM, a repeated day would turn into the day after it.
+        -- An empty list gives a null, and not zeros: every list has a day, so it would be an error of the load.
         SELECT BIT_OR(B'1'::bit(32) >> (udc.snapshot_date - active.day))
         FROM UNNEST(udc.device_activity_datelist) AS active (day)
     ) AS datelist_int
