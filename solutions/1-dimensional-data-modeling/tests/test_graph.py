@@ -51,8 +51,61 @@ def test_a_player_with_two_names_is_one_vertex_with_the_latest(graph: psycopg.Co
     assert row == ({"player_name": "Enes Freedom", "games": 44 + 19, "points": 428 + 90},)
 
 
+def test_the_name_is_the_latest_and_not_the_first_of_the_alphabet(graph: psycopg.Connection) -> None:
+    graph.execute("UPDATE game_details SET player_name = 'Zed' WHERE player_name = 'Enes Freedom'")
+    graph.execute("CALL load_graph()")
+    row = graph.execute(
+        "SELECT properties ->> 'player_name' FROM vertices WHERE identifier = %s AND vertex_type = 'player'", [KANTER]
+    ).fetchone()
+    assert row == ("Zed",)
+
+
+def test_each_property_has_its_own_value(graph: psycopg.Connection) -> None:
+    """One known team, game and player in that game: swapped fields would load without an error."""
+    vertices = graph.execute(
+        "SELECT properties FROM vertices WHERE identifier IN ('1610612738', '22100020') ORDER BY vertices.vertex_type"
+    ).fetchall()
+    assert vertices == [
+        (
+            {
+                "abbreviation": "BOS",
+                "nickname": "Celtics",
+                "city": "Boston",
+                "arena": "TD Garden",
+                "year_founded": 1946,
+            },
+        ),
+        (
+            {
+                "date": "2021-10-22",
+                "season": 2021,
+                "home_team_id": 1610612738,
+                "visitor_team_id": 1610612761,
+                "home_points": 83,
+                "visitor_points": 115,
+                "winning_team_id": 1610612761,
+            },
+        ),
+    ]
+    edge = graph.execute(
+        "SELECT properties FROM edges WHERE subject_identifier = %s AND object_identifier = '22100020'", [TATUM]
+    ).fetchone()
+    assert edge == ({"start_position": "F", "points": 18, "team_id": 1610612738, "team_abbreviation": "BOS"},)
+
+
+def test_a_player_has_an_edge_to_each_team(graph: psycopg.Connection) -> None:
+    rows = graph.execute(
+        """
+        SELECT object_identifier, properties FROM edges
+        WHERE subject_identifier = %s AND edge_type = 'plays_on' ORDER BY object_identifier
+        """,
+        [KANTER],
+    ).fetchall()
+    assert rows == [("1610612738", {"games": 22, "points": 96}), ("1610612757", {"games": 41, "points": 422})]
+
+
 def test_rivals_and_teammates_are_two_relations(graph: psycopg.Connection) -> None:
-    """Both appear in the same 30 rows of game_details, and both played in 24 of those games."""
+    """game_details lists both in 30 games, and both played in 24 of them."""
     rows = graph.execute(
         """
         SELECT edge_type::text, properties FROM edges
@@ -153,6 +206,39 @@ def test_an_edge_needs_its_two_vertices(graph: psycopg.Connection) -> None:
             graph.execute(
                 "INSERT INTO edges VALUES (%s, 'player', %s, 'player', 'shares_team', '{}')", [subject, target]
             )
+
+
+def test_a_repeated_edge_is_refused(graph: psycopg.Connection) -> None:
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        graph.execute("INSERT INTO edges SELECT * FROM edges LIMIT 1")
+
+
+def test_two_versions_of_a_player_in_a_game_are_refused(graph: psycopg.Connection) -> None:
+    graph.execute(
+        """
+        CREATE TEMP TABLE other ON COMMIT DROP AS
+        SELECT * FROM game_details WHERE player_id = 1628369 AND game_id = 22100020
+        """
+    )
+    graph.execute("UPDATE other SET pts = 99")
+    graph.execute("INSERT INTO game_details SELECT * FROM other")
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        graph.execute("CALL load_graph()")
+
+
+def test_an_empty_source_is_refused(graph: psycopg.Connection) -> None:
+    graph.execute("TRUNCATE game_details")
+    with pytest.raises(psycopg.errors.RaiseException, match="no players with minutes"):
+        graph.execute("CALL load_graph()")
+
+
+def test_a_game_without_a_result_has_no_winner(graph: psycopg.Connection) -> None:
+    graph.execute("UPDATE games SET home_team_wins = NULL WHERE game_id = 22100020")
+    graph.execute("CALL load_graph()")
+    row = graph.execute(
+        "SELECT properties ->> 'winning_team_id' FROM vertices WHERE identifier = '22100020'"
+    ).fetchone()
+    assert row == (None,)
 
 
 def test_two_versions_of_a_team_are_refused(graph: psycopg.Connection) -> None:

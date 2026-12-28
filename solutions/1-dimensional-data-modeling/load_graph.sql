@@ -4,10 +4,16 @@ CREATE OR REPLACE PROCEDURE load_graph()
 LANGUAGE plpgsql
 AS $$
 BEGIN
+    -- Without this, an empty source would leave a graph without relations.
+    IF NOT EXISTS (SELECT 1 FROM player_games) THEN
+        RAISE EXCEPTION 'game_details has no players with minutes in games';
+    END IF;
+
     -- Everything runs in the same transaction, so a rerun replaces the graph.
     TRUNCATE edges, vertices;
 
-    -- One row per id: 8 players have two names, such as Enes Kanter and Enes Freedom. The latest one stays.
+    -- One row per id: some players have two names, such as Enes Kanter and Enes Freedom. The one of the last
+    -- game they played stays.
     INSERT INTO vertices (identifier, vertex_type, properties)
     SELECT
         player_id::text,
@@ -45,7 +51,8 @@ BEGIN
             'visitor_team_id', visitor_team_id,
             'home_points', pts_home,
             'visitor_points', pts_away,
-            'winning_team_id', CASE WHEN home_team_wins = 1 THEN home_team_id ELSE visitor_team_id END
+            -- Not ELSE: a game without a result has no winner.
+            'winning_team_id', CASE home_team_wins WHEN 1 THEN home_team_id WHEN 0 THEN visitor_team_id END
         )
     FROM games;
 

@@ -31,8 +31,9 @@ CREATE TABLE edges (
 
 -- Grain: one row per player and game in which the player played. The whole graph starts from here, because
 -- game_details repeats some rows, and also lists the players who did not play: those have no minutes.
+-- DISTINCT and not DISTINCT ON: two different rows for a player and game must fail in the load, not lose one.
 CREATE VIEW player_games AS
-SELECT DISTINCT ON (gd.player_id, gd.game_id)
+SELECT DISTINCT
     gd.player_id,
     gd.player_name,
     gd.game_id,
@@ -43,5 +44,4 @@ SELECT DISTINCT ON (gd.player_id, gd.game_id)
     gd.pts
 FROM game_details AS gd
 INNER JOIN games AS g ON gd.game_id = g.game_id
-WHERE gd.min IS NOT NULL
-ORDER BY gd.player_id, gd.game_id;
+WHERE gd.min IS NOT NULL;
