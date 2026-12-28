@@ -1,15 +1,15 @@
 # What each module needs from the kit
 
 The kit is the set of skills, hooks and checks this fork was set up with. This page says what to add before each module and
-what the module can teach the kit. Everything about future modules is a forecast, made on 2026-12-27 from their files and
-homework: confirm it when the module starts.
+what the module can teach the kit. Module 1 is done. Everything about future modules is a forecast, made on 2026-12-27 from
+their files and homework: confirm it when the module starts.
 
 ## Before each module
 
 | Module | What it brings | Add to this repo | What it can teach the kit |
 |---|---|---|---|
-| 1. Dimensional modeling | SQL on Postgres: cumulative tables, SCD type 2, graph | Nothing more | How to check SQL projects, and whether a SQL modeling skill is worth it |
-| 2. Fact modeling | SQL on Postgres: deduplication, date lists as bits, monthly arrays loaded day by day | Nothing more | Whether the same rules serve a second module: grain, safe rerun, late day |
+| 1. Dimensional modeling, done | SQL on Postgres: cumulative tables, SCD type 2, graph | Nothing was missing | What is in *Found so far* |
+| 2. Fact modeling | SQL on Postgres: deduplication, date lists as bits, monthly arrays loaded day by day. It starts from `game_details`, whose traps are in step 5 of `AGENTS.md` | Move `load_once` from the tests of module 1 to `solutions/conftest.py`, to share it | Whether the same rules serve a second module: grain, safe rerun, late day |
 | 3. Spark | PySpark jobs, bucketed joins, tests with invented data. Two SQL queries move to Spark | `spark-`, `python-` and `project-structure-data-engineering`; `quality-check`, types and coverage for the Python | How to check that two engines give the same rows. Whether the Spark skill helps |
 | 4. Flink | A streaming job with sessions by IP address and host, and a `.env` | `data-engineering`, because it joins several components; `security-and-hardening`, for credentials and IP addresses | The kit has nothing for streaming: late events, state, restarts |
 | 4. Analytical patterns | SQL: state changes, `GROUPING SETS`, windows. Uses the tables of module 1 | Nothing more | Whether tests of module 1 protect a later consumer |
@@ -21,8 +21,14 @@ homework: confirm it when the module starts.
 
 | Found in | What | Where it goes |
 |---|---|---|
-| Setup | The checks of the kit are ready for Python, not for SQL. Here: SQLFluff, and tests on a real database inside a transaction that is undone | Candidate for a SQL template. Decide at the end of module 1 |
+| Setup | The checks of the kit are ready for Python, not for SQL. Here: SQLFluff, and tests on a real database inside a transaction that is undone. It held for 6 tables and 74 tests | **To the kit,** as a SQL template, with the next three rows |
+| Module 1 | Loading the tables again in each test took 30 of 41 seconds. Loading them once, with a savepoint per test, takes 14 in total. It needs `DISCARD PLANS` in each test: without it, a procedure can read the course table instead of the test's copy | **To the kit,** in the template |
+| Module 1 | SQLFluff does not look inside a procedure: the body is text between `$$`. Most of the logic here is there, and only the tests check it | **To the kit,** as a limit of the template |
+| Module 1 | Passing tests were not enough: in the 6 PRs, the review found something that they did not see. Introducing mistakes on purpose shows it before: 41 take 17 seconds | **To the kit,** as a step before the review. Here it was a script outside the repo |
+| Module 1 | Two reviewers in parallel used the same temporary folder, and one deleted the copy of the other | **To the kit:** a folder for each one |
 | Setup | No skill covers modeling in SQL: grain, SCD, cumulative tables | Candidate for a skill. Decide after module 2, with two modules of evidence |
+| Module 1 | What the skill would have to ask before modeling, because each one gave wrong rows without an error: what a row means (43,370 rows of `game_details` are players who did not play), who identifies a person (10 names are two people, 8 people have two names), and the types (an average as `REAL` misses the limit in 58 cases) | Evidence for the skill |
+| Module 1 | What the skill would have to ask of a load: a rerun replaces only its part, missing data fails, no `ELSE` hides a null, and an incremental load is compared with the full one | Evidence for the skill |
 | Setup | In a fork, `gh` can send PRs and issues to the original repo. The hook only stops pushes | Candidate for the kit's route of an existing repo |
 | Setup | Course SQL can run without errors and be wrong: 10,928 of 12,869 classifications | Stays here. The kit already asks for tests that tell the right logic from the simple mistake |
 | Setup | Failures of the hooks and the guard | Reported to the kit |
