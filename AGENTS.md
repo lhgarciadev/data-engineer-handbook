@@ -76,7 +76,8 @@ survive goes in a `.sql` file.
    an `ELSE` that gives it a real value: handle it first, or write the condition of each case. The test of a rerun first
    changes the loaded table and adds a row that is not in the source: over an untouched table, a wrong load passes.
    Every way to load a table, the backfill too, fails without its data: an empty source, a period without rows, or an id
-   without its pair in the other table. A gap that is known is accepted by its name, not with a condition.
+   without its pair in the other table. A gap that is known is accepted by its name, not with a condition. A load that
+   builds on the period before fails without it, unless neither the table nor the source has anything earlier.
 3. **A test can tell the right logic from the simple mistake.** At least one case gives a different result with each. To
    check it before the review, break the SQL on purpose in a copy of its files, one mistake at a time: a test must fail
    each time, and not because the SQL no longer runs.

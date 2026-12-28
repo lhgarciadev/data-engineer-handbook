@@ -7,12 +7,18 @@ LANGUAGE plpgsql
 AS $$
 DECLARE
     last_loaded date := (SELECT max(snapshot_date) FROM hosts_cumulated);
-    next_date date := COALESCE(last_loaded + 1, (SELECT min(event_time::date) FROM events));
     this_date date;
 BEGIN
-    -- Without this, a skipped day would restart every history and lose the past.
-    IF p_date > next_date THEN
-        RAISE EXCEPTION 'load % before %', next_date, p_date;
+    -- Without this, a skipped day would restart every history and lose the past. Only the first day has nothing before
+    -- it, neither in the table nor in the source.
+    IF
+        NOT EXISTS (SELECT 1 FROM hosts_cumulated WHERE snapshot_date = p_date - 1)
+        AND (
+            EXISTS (SELECT 1 FROM hosts_cumulated WHERE snapshot_date < p_date)
+            OR EXISTS (SELECT 1 FROM events WHERE event_time::date < p_date)
+        )
+    THEN
+        RAISE EXCEPTION 'load % before %', p_date - 1, p_date;
     END IF;
 
     -- Delete and insert run in the same transaction, so a rerun replaces the days.

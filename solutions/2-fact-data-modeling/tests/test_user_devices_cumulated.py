@@ -92,16 +92,34 @@ def test_a_skipped_day_fails(empty: psycopg.Connection) -> None:
         empty.execute(CALL, [date(2023, 1, 3)])
 
 
+def test_a_day_skipped_at_the_start_fails(empty: psycopg.Connection) -> None:
+    """The first days arrive when the table already starts on a later one."""
+    empty.execute("CREATE TABLE late AS SELECT * FROM events WHERE event_time::date < '2023-01-05'")
+    empty.execute("DELETE FROM events WHERE event_time::date < '2023-01-05'")
+    empty.execute(CALL, [date(2023, 1, 5)])
+    empty.execute("INSERT INTO events TABLE late")
+    with pytest.raises(psycopg.errors.RaiseException, match="load 2023-01-02 before 2023-01-03"), empty.transaction():
+        empty.execute(CALL, [date(2023, 1, 3)])
+
+
+def test_a_skipped_day_fails_without_the_old_events(empty: psycopg.Connection) -> None:
+    empty.execute(CALL, [FIRST])
+    empty.execute("DELETE FROM events WHERE event_time::date < '2023-01-03'")
+    with pytest.raises(psycopg.errors.RaiseException, match="load 2023-01-02 before 2023-01-03"), empty.transaction():
+        empty.execute(CALL, [date(2023, 1, 3)])
+
+
 def test_a_day_that_has_not_arrived_fails(january: psycopg.Connection) -> None:
     with pytest.raises(psycopg.errors.RaiseException, match="no rows for 2023-02-01"), january.transaction():
         january.execute(CALL, [date(2023, 2, 1)])
 
 
-def test_a_day_whose_events_were_lost_fails(january: psycopg.Connection) -> None:
-    """Also when it is one of the later days that a reload rebuilds."""
-    january.execute("DELETE FROM events WHERE event_time::date = '2023-01-10'")
-    for day in (date(2023, 1, 10), date(2023, 1, 5)):
-        with pytest.raises(psycopg.errors.RaiseException, match="no rows for 2023-01-10"), january.transaction():
+@pytest.mark.parametrize("lost", [date(2023, 1, 10), date(2023, 1, 21)])
+def test_a_day_whose_events_were_lost_fails(january: psycopg.Connection, lost: date) -> None:
+    """Also the day after the known gap, and when it is one of the later days that a reload rebuilds."""
+    january.execute("DELETE FROM events WHERE event_time::date = %s", [lost])
+    for day in (lost, date(2023, 1, 5)):
+        with pytest.raises(psycopg.errors.RaiseException, match=f"no rows for {lost}"), january.transaction():
             january.execute(CALL, [day])
 
 
