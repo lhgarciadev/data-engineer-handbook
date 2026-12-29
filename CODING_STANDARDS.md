@@ -6,7 +6,8 @@ review. Format and lint are not here: `make check` has them.
 ## Tables and loads
 
 - **Every table states its grain,** and its key enforces it.
-- **A null is handled first,** or each case has its own condition. It never falls into an `ELSE` that gives it a real value.
+- **A null is handled first,** or each case has its own condition. It never falls into an `ELSE` or a `COALESCE` that gives
+  it a real value: that is only for a row that the other table does not have.
 - **Running a load again gives the same rows.**
 - **Every way to load a table fails without its data,** the backfill too: an empty source, a period without rows, or an id
   without its pair in the other table.
