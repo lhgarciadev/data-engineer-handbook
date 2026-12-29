@@ -1,8 +1,8 @@
 # data-engineer-handbook, personal fork
 
 A public fork of [DataExpert-io/data-engineer-handbook](https://github.com/DataExpert-io/data-engineer-handbook), used to
-work through the modules of `intermediate-bootcamp/materials`. The first two use PostgreSQL 14, and the
-third one PySpark. The three are done. Each one has a `README.md` in its folder of `solutions/`.
+work through the modules of `intermediate-bootcamp/materials`. The first two use PostgreSQL 14 and the third one PySpark,
+and the three are done. Each one has a `README.md` in its folder of `solutions/`.
 
 ## Pair programming
 

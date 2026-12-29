@@ -31,7 +31,7 @@ network: that is a **shuffle**. There are two ways to avoid it. A **broadcast** 
 the big one stays where it is. **Buckets** write the big tables already split by the key.
 
 - **The medals are added before the join.** After it, each medal would repeat the kills of its player.
-- **It keeps the players of both sides.** 743 players of a match, only 5 different people, have medals and are not in
+- **It keeps the players of both sides.** 743 players of a match, with only 5 different names, have medals and are not in
   `match_details`: their kills are a null, because they are not known. Without medals, a player has a zero.
 - **It fails if a source is empty, repeats a key, misses a number or refers to a row that does not exist.** Spark has no
   keys, and an inner join would lose those rows without an error.
@@ -144,8 +144,8 @@ the 31 days in 0.5 seconds, and Spark in 45, with its checks.
 
 - **Everything was measured on one computer.** In a cluster, moving rows over the network costs more, so the figures of
   broadcast and buckets would be others.
-- **11 players of a match have their medals in one row and their kills in another:** the two sources write their name with
-  other capitals or spaces.
+- **11 rows of `player_matches` are a repeated player.** The file of medals has them twice, with the same medals and the
+  name in other capitals, such as `Fjaxyu` and `fjaxyu`: 109 medals of 1,560,446 count twice. No answer changes.
 - **4,975 matches have no players,** and the course does not say why.
 
 The evidence of each step is in pull requests 23 to 27 of this fork.
