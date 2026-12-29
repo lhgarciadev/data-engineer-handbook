@@ -25,5 +25,5 @@ review. Format and lint are not here: `make check` has them.
   same tables only once and undoes what each test changes, so the course database stays as it was. A test must not
   commit.
 - **Tests of Spark use the `spark` fixture,** one session for all, in UTC. They compare tables with `assertDataFrameEqual`,
-  which does not depend on the order of the rows. It takes 1.0 and 1.000001 as equal: pass `rtol=0, atol=0` when that
-  matters.
+  which does not depend on the order of the rows. It takes 1.0 and 1.000001 as equal, and also two long ids kept as
+  decimals: pass `rtol=0, atol=0` when that matters.
