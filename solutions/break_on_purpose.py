@@ -12,8 +12,10 @@ Usage: make break LIST=mistakes.toml
 DOES NOT RUN proves nothing: correct the mistake and try again. The copies go to a new temporary folder, and nothing is
 deleted. The list is not kept in the repo: its texts stop matching when the code changes.
 
-Run one list at a time. It already tests four copies at once, and with Spark, eight were too many: the computer refused to
-start more processes, and the run never ended.
+Each copy stops at its first failure, so a later error is not seen.
+
+Run one list at a time. It already tests four copies at once, and with Spark, eight were too many: the computer refused
+to start more processes, and the run never ended.
 """
 
 import re
@@ -84,8 +86,10 @@ def main(mistakes_file: Path, repo: Path = REPO) -> int:
         code, output = run_tests(repo, plan["tests"], work / str(number), mistake["file"], texts[number])
         if code == 0:
             return "MISSED"
-        # 1 is a failed test. Any other code is pytest itself, which could not run them.
-        return "DOES NOT RUN" if code != 1 or DOES_NOT_RUN.search(output) else "caught"
+        # 1 is a failed test. Any other code is pytest itself, which could not run them. With -x and several files, it also
+        # gives 1 when it cannot import one.
+        invalid = code != 1 or "ERROR collecting" in output or DOES_NOT_RUN.search(output)
+        return "DOES NOT RUN" if invalid else "caught"
 
     with ThreadPoolExecutor(4) as pool:
         results = list(pool.map(result_of, range(len(texts))))
