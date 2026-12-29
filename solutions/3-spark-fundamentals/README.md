@@ -11,6 +11,29 @@ Spark Docker of the course: neither homework needs Iceberg, the table format tha
 4. The order of the rows and the size on disk.
 5. Two queries of modules 1 and 2 in Spark, compared with Postgres.
 
+## The join
+
+`player_matches.py` writes one row per match and player, with the playlist, the map, the kills and the medals. To run
+it, with a folder for the result: `mise exec -- uv run python solutions/3-spark-fundamentals/player_matches.py OUT`.
+
+To join two big tables, Spark first puts together the rows with the same key, and in a cluster they travel over the
+network: that is a **shuffle**. There are two ways to avoid it. A **broadcast** copies a small table to every process, so
+the big one stays where it is. **Buckets** write the big tables already split by the key.
+
+- **The medals are added before the join.** After it, each medal would repeat the kills of its player.
+- **It keeps the players of both sides.** 743 players of a match, only 5 different people, have medals and are not in
+  `match_details`: their kills are a null, because they are not known. Without medals, a player has a zero.
+- **It fails if a source is empty, repeats a key or refers to a row that does not exist.** Spark has no keys, and an inner
+  join would lose those rows without an error.
+- **Buckets by match need a setting to join by match and player,** `requireAllClusterKeysForCoPartition`. With its default
+  value, Spark moves the rows again.
+- **One shuffle stays,** after the full join. Avoiding it makes the code longer to save less than 0.1 seconds.
+
+**When not to use this:** the three files are 76 MB, so one process without Spark is enough. On one computer, buckets do
+not pay either: writing them takes 1 second more, and each join saves 0.14, from 0.85 to 0.71. They are worth it when
+tables that do not fit in one machine are joined many times by the same key. The broadcast does pay here: joining the
+medals takes half the time. It needs one side small enough to fit in the memory of each process.
+
 ## Errors of the course
 
 What to correct before using a file. The paths start at the folder of the module in the course.
@@ -19,6 +42,7 @@ What to correct before using a file. The paths start at the folder of the module
 |---|---|---|
 | 2 and 3 | `homework/homework.md` | It asks to join `match_details` and `medals_matches_players` by `match_id`: that gives 6,885,858 rows. By match and player there is still a row per medal: 1.35 million kills become 8.9, and the second most played playlist is not the right one. Aggregate before joining |
 | 2 and 3 | `data/matches.csv` | 4,975 of the 24,025 matches have no players in `match_details`, and an inner join drops them: the second most played map would be Alpine, and it is Empire. Count playlists and maps in `matches` |
+| 2 and 3 | `data/medals_matches_players.csv` | 4,095 rows, with 8,245 medals, are of players who are not in `match_details` for that match: an inner join loses them |
 | 3 | `homework/homework.md` | The player with the most kills per game has 109, in only one game: give the answer with a minimum of games too |
 | 5 | `src/jobs/` | No file calls its `main`: running a job ends without an error and does nothing |
 | 5 | `src/jobs/team_vertex_job.py` | Of the rows of a repeated team, it keeps any: with those of its own test in another order, `Warriors` becomes `Bad Warriors`. In the `teams` of the course the copies are equal, so the result does not change. `main` reads `players`, and not `teams` |

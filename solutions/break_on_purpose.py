@@ -22,6 +22,7 @@ import tempfile
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 import psycopg
 
@@ -36,13 +37,13 @@ INVALID_PYTHON = ["SyntaxError", "IndentationError", "NameError", "ImportError",
 DOES_NOT_RUN = re.compile(rf"\b({'|'.join([*INVALID_SQL, *INVALID_SPARK, *INVALID_PYTHON, 'OperationalError'])})\b")
 
 
-def broken_text(repo: Path, mistake: dict) -> str:
+def broken_text(repo: Path, mistake: dict[str, Any]) -> str:
     """The file with the mistake. Each text must appear once, or the mistake could be another one."""
     path = (repo / mistake["file"]).resolve()
     # The course folder is a link in the copies: a mistake there would change the real file.
     if not path.is_relative_to((repo / "solutions").resolve()):
         raise SystemExit(f"{mistake['name']}: {mistake['file']} is not in solutions/")
-    text = path.read_text()
+    text: str = path.read_text()
     for old, new in mistake["edits"]:
         if text.count(old) != 1:
             raise SystemExit(f"{mistake['name']}: this text appears {text.count(old)} times, and not once:\n{old}")

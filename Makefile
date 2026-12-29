@@ -4,7 +4,7 @@ COMPOSE := docker compose --project-directory $(MODULE) -f $(MODULE)/docker-comp
 UV := uv run --locked
 SPARK := solutions/3-spark-fundamentals
 
-.PHONY: help setup db check break format lint lint-python lint-sql test test-postgres test-spark secrets shell
+.PHONY: help setup db check break format lint lint-python lint-sql types test test-postgres test-spark secrets shell
 
 help: ## List the commands
 	@grep -hE '^[a-z]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 14
@@ -33,11 +33,14 @@ format: ## Format the SQL and the Python
 	$(UV) sqlfluff fix solutions
 	$(UV) ruff check --fix solutions
 
-lint: lint-python lint-sql
+lint: lint-python lint-sql types
 
 lint-python:
 	$(UV) ruff format --check solutions
 	$(UV) ruff check solutions
+
+types:
+	$(UV) mypy
 
 lint-sql:
 	$(UV) sqlfluff lint solutions
@@ -49,7 +52,7 @@ test-postgres: db
 
 # With mise, which gives Java to Spark.
 test-spark:
-	mise exec -- $(UV) pytest -q $(SPARK)
+	mise exec -- $(UV) pytest -q --cov=$(SPARK) --cov-fail-under=80 $(SPARK)
 
 # Only this fork's own commits: the course's history is not ours to fix.
 secrets:
