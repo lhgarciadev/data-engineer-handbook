@@ -103,6 +103,32 @@ It is the best of 21 orders tried, or 5 KB from the best in one file: not all th
 **The job does not change:** at most 0.67 MB less does not pay for one more step. In a table of terabytes that is read
 every day, even 4 % can.
 
+## Two queries in Spark
+
+Two loads of modules 1 and 2, with the same SQL and the tables as Parquet. Each one writes a snapshot in OUT:
+
+- `actors_history_scd.py SOURCE OUT YEAR`: the history of each actor, a row per period without changes.
+- `user_devices_cumulated.py SOURCE OUT DAY`: the active days of each user and browser, from the snapshot before.
+
+`tests/test_same_as_postgres.py` runs the SQL in Postgres and the job in Spark, and compares every row.
+
+**The query is the easy part.** Spark took it almost as it was: only the empty list, `ARRAY[]::date[]`, is written in
+another way. What was lost, without an error, is what Postgres did around it:
+
+| In Postgres | In Spark |
+|---|---|
+| The primary key and `NOT NULL` refuse a wrong row | Nothing refuses it: `check_constraints` counts before writing |
+| `DELETE` and `INSERT` in a transaction replace a snapshot | `overwrite` deletes all the snapshots, unless `partitionOverwriteMode` is `dynamic` |
+| `numeric` keeps ids up to 2^64 | `decimal(20,0)` does too. They do not fit in a `bigint`, and a `double` mixes two users |
+| `7 / 2` is 3 | It is 3.5. These two queries do not divide |
+| Loading an old day again rebuilds the later ones | The job loads one day: run the later ones again, in order |
+
+**Compare all the rows, and exactly.** The same number of rows proves little, and `assertDataFrameEqual` takes as equal two
+ids that differ in the last digits, unless it has `rtol=0, atol=0`.
+
+**When to move a query to Spark:** when the data does not fit in the database, or is already in files. Here, Postgres loads
+the 31 days in 0.5 seconds, and Spark in 45, with its checks.
+
 ## Errors of the course
 
 What to correct before using a file. The paths start at the folder of the module in the course.
