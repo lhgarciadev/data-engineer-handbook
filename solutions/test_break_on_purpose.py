@@ -89,6 +89,11 @@ def test_invalid_sql_does_not_run(error: str) -> None:
     assert DOES_NOT_RUN.search(f"load.sql:3: psycopg.errors.{error}: a message")
 
 
+@pytest.mark.parametrize("error", ["AnalysisException", "ParseException"])
+def test_an_invalid_query_of_spark_does_not_run(error: str) -> None:
+    assert DOES_NOT_RUN.search(f"job.py:3: pyspark.errors.exceptions.captured.{error}: a message")
+
+
 @pytest.mark.parametrize("error", ["UniqueViolation", "NotNullViolation", "RaiseException"])
 def test_an_error_of_the_data_is_a_result(error: str) -> None:
     assert not DOES_NOT_RUN.search(f"load.sql:3: psycopg.errors.{error}: a message")

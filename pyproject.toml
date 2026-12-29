@@ -6,7 +6,7 @@ requires-python = ">=3.12"
 dependencies = []
 
 [dependency-groups]
-dev = ["psycopg[binary]", "pytest", "ruff", "sqlfluff"]
+dev = ["psycopg[binary]", "pyspark", "pytest", "ruff", "sqlfluff"]
 
 [tool.uv]
 package = false

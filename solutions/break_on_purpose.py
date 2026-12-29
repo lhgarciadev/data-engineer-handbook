@@ -27,12 +27,13 @@ import psycopg
 
 REPO = Path(__file__).parents[1]
 # A test that fails for one of these says nothing: the code does not run. Postgres gives the class 42 to every error of
-# invalid SQL. A TypeError is not here: it can be the right way to notice a null.
+# invalid SQL, and Spark has two of its own. A TypeError is not here: it can be the right way to notice a null.
 INVALID_SQL = [
     name for name, error in vars(psycopg.errors).items() if str(getattr(error, "sqlstate", "")).startswith("42")
 ]
+INVALID_SPARK = ["AnalysisException", "ParseException"]
 INVALID_PYTHON = ["SyntaxError", "IndentationError", "NameError", "ImportError", "ModuleNotFoundError"]
-DOES_NOT_RUN = re.compile(rf"\b({'|'.join([*INVALID_SQL, *INVALID_PYTHON, 'OperationalError'])})\b")
+DOES_NOT_RUN = re.compile(rf"\b({'|'.join([*INVALID_SQL, *INVALID_SPARK, *INVALID_PYTHON, 'OperationalError'])})\b")
 
 
 def broken_text(repo: Path, mistake: dict) -> str:
