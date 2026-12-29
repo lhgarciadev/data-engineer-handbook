@@ -28,14 +28,49 @@ the big one stays where it is. **Buckets** write the big tables already split by
 - **Buckets by match need a setting to join by match and player,** `requireAllClusterKeysForCoPartition`. With its default
   value, Spark moves the rows again.
 - **One shuffle stays,** after the full join. Avoiding it makes the code longer to save less than 0.1 seconds.
-
-- **Group by `mapid`, and not by `map`.** Two maps have no name, and they would be only one.
+- **Group by `mapid`, and not by `map`.** Two maps here have no name, and three in `matches`: they would be only one.
 
 **When not to use this:** the three files are 76 MB, so one process without Spark is enough. With Spark, the broadcast pays
 from the first join: joining the medals takes half the time. It needs one side small enough to fit in the memory of each
 process. Buckets pay from the second one: writing them takes 1 second more, and the join goes from 1.13 to 0.37. Most of
 that comes from the 200 parts in which Spark splits a shuffle by default, too many here: with 16, it goes from 0.50 to
 0.33. They are meant for tables that do not fit in one machine and are joined many times by the same key.
+
+## The answers
+
+`answers.py OUT`, with the folder of the job above, prints the first three places of each one:
+
+| Question | Answer | Look at it another way |
+|---|---|---|
+| Who averages the most kills per game? | `gimpinator14`, 109, in only one game | `Block U`, 16.9, with 30 games or more |
+| Which playlist is played the most? | `f72e0ef0…`, 9,350 matches. The data has no names for them | |
+| Which map is played the most? | Breakout Arena, 8,587 matches | |
+| On which map do players get the most Killing Spree medals? | Breakout Arena, 6,744 | Parallax, 0.39 per player and match, against 0.13 |
+
+**The first question has no single answer.** 72 % of the players have one game, and the winner changes with the minimum:
+
+| Games, at least | Players | First |
+|---|---|---|
+| 1 | 69,420 | `gimpinator14`, 109.0 |
+| 10 | 1,115 | `Stop Shooting`, 27.2 |
+| 30 | 304 | `Block U`, 16.9 |
+| 50 | 155 | `STATlC`, 15.9 |
+| 100 | 70 | `Reyes`, 14.1 |
+
+Choose the minimum before looking at who wins, and say it next to the answer. 30 is only a common choice.
+
+The minimum does not correct another thing: **the playlists are not alike.** In `355dc154…` a player makes 21.0 kills per
+game, and 8.9 in all of them together. The game of `gimpinator14` and the 23 of `Stop Shooting` are from it. To compare
+players, compare them inside one playlist.
+
+**A total and a rate answer different things.** Breakout Arena has the most medals only because it is played the most: for
+each player, it is the last of the 16 maps. The rate needs the right divisor. Per match, Parallax has five times as many,
+but part of that is that more people play in it, 12.7 against 7.7. Per player and match, it is 3.2 times.
+
+Nine more maps, with 2,669 matches, have no players in the data: their medals are not known, and they are not zero.
+
+**Playlists and maps are counted in `matches`.** The join loses 4,975 matches without players, and with it Alpine would take
+the second place of Empire.
 
 ## Errors of the course
 
