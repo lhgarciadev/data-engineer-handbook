@@ -1,7 +1,7 @@
 # Coding standards
 
-For the code in `solutions/`: read it before writing a table, a load or a test, and check the change against it in the
-review. Format and lint are not here: `make check` has them.
+For the work in `solutions/`: read it before writing a table, a load, a test or a conclusion, and check the change against
+it in the review. Format and lint are not here: `make check` has them.
 
 ## Tables and loads
 
@@ -14,6 +14,11 @@ review. Format and lint are not here: `make check` has them.
 - **A known gap is accepted by its name,** and only while it is empty. A condition would also accept the next failure.
 - **A load that builds on the period before fails without it,** unless neither the table nor the source has anything
   earlier.
+
+## Conclusions
+
+- **A conclusion says no more than what was measured.** Measure with the settings that the job uses, compare rates only
+  between groups that are alike, and call an option the best only of those tried, and say how many.
 
 ## Tests
 
