@@ -56,3 +56,19 @@ when reading the whole history again is slow or expensive. Periods are worth it 
 average for players and 2.1 for actors, so one snapshot saves 80 % and 52 % of the rows.
 
 The evidence of each step is in pull requests 4 to 9 of this fork, and that of the limits in the one that adds this page.
+
+## Errors of the course
+
+What to correct before using a file. The paths of the table start at `lecture-lab/`, and the
+others at the folder of the module in the course.
+
+| Step | Course files, in `lecture-lab/` | Correct before using |
+|---|---|---|
+| 1. Cumulative table | `players.sql`, `pipeline_query.sql` | The insert does not fill `years_since_last_active`, so it fails. `player_name` mixes two people in at least 10 names, here and in steps 2 and 3: use `player_id` |
+| 2. Full SCD type 2 | `scd_generation_query.sql`, `players_scd_table.sql` | The query ignores changes of `is_active` |
+| 3. Incremental SCD | `incremental_scd_query.sql` | Missing `;` after the type. It reads `players_scd` and `end_season`; the table is `players_scd_table`, with `end_date` |
+| 4. Homework | `../homework/homework.md` | 8,508 of 9,447 actors have a gap between their first and last film. Up to 2021, the last year of the data, 9,406 have some year without films |
+| 5. Graph | `graph_ddls.sql` and the vertex and edge queries | `player_player_edges.sql` ends after its CTEs, without a final `SELECT`, and groups by name: 8 players have two. 43,370 of the 246,043 rows of `game_details` are players who did not play. There are no queries for the player and game vertices, nor for `plays_on` |
+
+`sql/load_players_table_day2.sql` runs without errors but stores games played (`gp`) as points: its `ROW` does not follow
+the order of `season_stats`. Do not use it.

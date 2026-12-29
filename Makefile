@@ -3,7 +3,7 @@ MODULE := intermediate-bootcamp/materials/1-dimensional-data-modeling
 COMPOSE := docker compose --project-directory $(MODULE) -f $(MODULE)/docker-compose.yml
 UV := uv run --locked
 
-.PHONY: help setup db check format lint lint-python lint-sql test secrets shell
+.PHONY: help setup db check break format lint lint-python lint-sql test secrets shell
 
 help: ## List the commands
 	@grep -hE '^[a-z]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 14
@@ -23,6 +23,9 @@ db: ## Start the course database and wait for it
 
 check: ## Run every gate, in parallel
 	@$(MAKE) --no-print-directory -j4 --output-sync=target lint test secrets shell
+
+break: db ## Break the code on purpose, with LIST=file, to see if the tests notice
+	$(UV) python solutions/break_on_purpose.py $(LIST)
 
 format: ## Format the SQL and the Python
 	$(UV) ruff format solutions

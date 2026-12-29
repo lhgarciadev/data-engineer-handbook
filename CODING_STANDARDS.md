@@ -1,0 +1,24 @@
+# Coding standards
+
+For the code in `solutions/`: read it before writing a table, a load or a test, and check the change against it in the
+review. Format and lint are not here: `make check` has them.
+
+## Tables and loads
+
+- **Every table states its grain,** and its key enforces it.
+- **A null is handled first,** or each case has its own condition. It never falls into an `ELSE` that gives it a real value.
+- **Running a load again gives the same rows.**
+- **Every way to load a table fails without its data,** the backfill too: an empty source, a period without rows, or an id
+  without its pair in the other table.
+- **A known gap is accepted by its name,** and only while it is empty. A condition would also accept the next failure.
+- **A load that builds on the period before fails without it,** unless neither the table nor the source has anything
+  earlier.
+
+## Tests
+
+- **Every table has tests** for duplicates, nulls and a safe rerun.
+- **The test of a rerun first changes the loaded table and adds a row that is not in the source.** Over an untouched
+  table, a wrong load passes.
+- **A test can tell the right logic from the simple mistake:** at least one case gives a different result with each.
+- **Tests get their connection from `load_once`,** or from a fixture that uses it, such as `db`. It loads the same tables
+  only once and undoes what each test changes, so the course database stays as it was. A test must not commit.

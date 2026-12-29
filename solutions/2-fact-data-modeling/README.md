@@ -28,9 +28,9 @@ Each one is in the file with its name, and its load in `load_*.sql`. `backfill_*
 - **Exact copies are removed, and contradictions are not hidden.** `events` and `devices` have every row twice, and
   `game_details` has 289 players of a game with two rows. Seven of those contradict each other: the row that stays was
   chosen by hand, and a new contradiction makes the load fail. Only one of the seven is proven, by the totals of `games`.
-- **The question decides the filter.** 1,524 of the 8,415 events have no user. They say nothing about which days a user came,
-  so the table of users leaves them out. They are activity of the host, so the tables of hosts count them: without them, one
-  host would lose two days.
+- **The question decides the filter.** 1,524 of the 8,415 events have no user. They say nothing about which days a user
+  came, so the table of users leaves them out. They are activity of the host, so the tables of hosts count them: without
+  them, one host would lose two days.
 - **An active user is not lost for lack of a device.** 32 events have a user and no device. They go under the browser
   `unknown`: an inner join with `devices` would lose 4 users.
 - **A load fails without its data.** An empty day, a device that is not in `devices` or a missing previous snapshot would
@@ -67,3 +67,17 @@ The bits do not make a query faster here. They help with many more users, or to 
 
 The evidence of each step is in pull requests 13 to 17 of this fork, and that of the first two limits in the one that adds
 this page.
+
+## Errors of the course
+
+What to correct before using a file. The paths start at the folder of the module in the course.
+
+The steps are the eight queries of `homework/homework.md`. The queries of `lecture-lab/` are the model for them.
+
+| Step | Homework | Correct before using |
+|---|---|---|
+| 1. Deduplicate `game_details` | 1 | 289 players of a game have two rows. `SELECT DISTINCT *` leaves 27 of them: 20 differ in the spaces of `comment`, and 7 contradict each other |
+| 2. Active days by user and browser | 2 and 3 | `user_id` as `BIGINT` fails: 726 of the 1,431 users do not fit. `event_time` is text, so `DATE_TRUNC` fails. `user_cumulated_populate.sql` uses March 2023, and `events` only has January. Joining `events` with `devices` as they are gives each row 4 times, and drops the 84 events without a device: 4 users would disappear |
+| 3. The days as bits | 4 | `POW(2, 32 - days_since)` loses the day of the snapshot, which needs a bit 33: it is `31 - days_since` |
+| 4. Active days by host | 5 and 6 | There are no events from 2023-01-19 20:55 to 2023-01-21 23:34: a day without data is not a day without visits |
+| 5. Monthly arrays by host | 7 and 8 | In `array_metrics_analysis.sql`, a rerun adds the day again, and a skipped day moves the later ones one place. In `generate_monthly_array_metrics.sql`, a day without visits deletes `first_found_date` |
