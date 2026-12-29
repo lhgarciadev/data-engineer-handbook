@@ -145,8 +145,8 @@ the 31 days in 0.5 seconds, and Spark in 45, with its checks.
 - **Everything was measured on one computer.** In a cluster, moving rows over the network costs more, so the figures of
   broadcast and buckets would be others.
 - **11 rows of `player_matches` are a repeated player.** The file of medals has them twice, with the same medals and the
-  name in other capitals, such as `Fjaxyu` and `fjaxyu`: 109 medals of 1,560,446 count twice. They are 11 of the 743 above, and their kills are in the other row. No answer
-  changes.
+  name in other capitals, such as `Fjaxyu` and `fjaxyu`: 109 medals of 1,560,446 count twice. They are 11 of the 743
+  above, and their kills are in the other row. No answer changes.
 - **4,975 matches have no players,** and the course does not say why.
 
 The evidence of each step is in pull requests 23 to 27 of this fork, and that of the repeated player in the one that adds
