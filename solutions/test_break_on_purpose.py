@@ -1,9 +1,9 @@
 from pathlib import Path
 
 import pytest
-from break_on_purpose import main
+from break_on_purpose import DOES_NOT_RUN, main
 
-CODE = "def total(values):\n    return sum(v for v in values if v is not None)\n"
+CODE = "LIMIT = 9\n\n\ndef total(values):\n    return sum(v for v in values if v is not None)\n"
 TEST = "from total import total\n\n\ndef test_total():\n    assert total([1, None, 2]) == {expected}\n"
 
 
@@ -19,12 +19,12 @@ def repo(tmp_path: Path) -> Path:
     return tmp_path / "repo"
 
 
-def mistakes(repo: Path, *edits: tuple[str, str]) -> Path:
+def mistakes(repo: Path, *edits: tuple[str, str], file: str = "solutions/total.py") -> Path:
     path = repo.parent / "mistakes.toml"
     path.write_text(
         'tests = "solutions/test_total.py"\n'
         + "".join(
-            f"[[mistake]]\nname = 'mistake {n}'\nfile = 'solutions/total.py'\nedits = [['{old}', '{new}']]\n"
+            f"[[mistake]]\nname = 'mistake {n}'\nfile = '{file}'\nedits = [['{old}', '{new}']]\n"
             for n, (old, new) in enumerate(edits)
         )
     )
@@ -38,10 +38,11 @@ def test_each_mistake_gets_its_result(repo: Path, capsys: pytest.CaptureFixture[
         ("is not None", "is not None and v < 9"),  # the test has no 9
         ("sum(", "sum(("),
         ("sum(", "add("),
+        ("LIMIT = 9", "LIMIT = 9 / 0"),  # pytest cannot even import it
     )
     assert main(plan, repo) == 1
     lines = capsys.readouterr().out.splitlines()
-    assert [line[:12].strip() for line in lines[:4]] == ["caught", "MISSED", "DOES NOT RUN", "DOES NOT RUN"]
+    assert [line[:12].strip() for line in lines[:5]] == ["caught", "MISSED"] + ["DOES NOT RUN"] * 3
     assert (repo / "solutions/total.py").read_text() == CODE
 
 
@@ -59,3 +60,35 @@ def test_it_stops_if_the_tests_already_fail(repo: Path, capsys: pytest.CaptureFi
 def test_a_text_that_does_not_appear_once_is_refused(repo: Path, old: str) -> None:
     with pytest.raises(SystemExit, match="and not once"):
         main(mistakes(repo, (old, "x")), repo)
+
+
+def test_a_mistake_can_have_several_edits(repo: Path) -> None:
+    plan = repo.parent / "mistakes.toml"
+    # Each edit alone gives the right total.
+    plan.write_text("""
+tests = "solutions/test_total.py"
+[[mistake]]
+name = "a limit that leaves out the 2"
+file = "solutions/total.py"
+edits = [['LIMIT = 9', 'LIMIT = 2'], ['is not None', 'is not None and v < LIMIT']]
+""")
+    assert main(plan, repo) == 0
+
+
+@pytest.mark.parametrize("file", ["intermediate-bootcamp/course.py", "solutions/../pyproject.toml", "/etc/hostname"])
+def test_only_a_file_of_solutions_can_be_broken(repo: Path, file: str) -> None:
+    (repo / "intermediate-bootcamp/course.py").write_text(CODE)
+    with pytest.raises(SystemExit, match="is not in solutions/"):
+        main(mistakes(repo, ("sum(", "max("), file=file), repo)
+
+
+@pytest.mark.parametrize(
+    "error", ["GroupingError", "AmbiguousColumn", "DatatypeMismatch", "UndefinedColumn", "SyntaxError"]
+)
+def test_invalid_sql_does_not_run(error: str) -> None:
+    assert DOES_NOT_RUN.search(f"load.sql:3: psycopg.errors.{error}: a message")
+
+
+@pytest.mark.parametrize("error", ["UniqueViolation", "NotNullViolation", "RaiseException"])
+def test_an_error_of_the_data_is_a_result(error: str) -> None:
+    assert not DOES_NOT_RUN.search(f"load.sql:3: psycopg.errors.{error}: a message")

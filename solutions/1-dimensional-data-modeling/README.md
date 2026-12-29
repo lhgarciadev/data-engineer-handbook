@@ -59,7 +59,8 @@ The evidence of each step is in pull requests 4 to 9 of this fork, and that of t
 
 ## Errors of the course
 
-What to correct before using a file. The paths start at the folder of the module in the course.
+What to correct before using a file. The paths of the table start at `lecture-lab/`, and the
+others at the folder of the module in the course.
 
 | Step | Course files, in `lecture-lab/` | Correct before using |
 |---|---|---|

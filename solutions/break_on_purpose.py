@@ -9,7 +9,8 @@ Usage: make break LIST=mistakes.toml
     file = "solutions/2-fact-data-modeling/load_hosts_cumulated.sql"
     edits = [['''the text to replace, which appears once''', '''the mistake''']]
 
-The copies go to a new temporary folder, and nothing is deleted. The list is not kept in the repo: its texts stop
+DOES NOT RUN proves nothing: correct the mistake and try again. The copies go to a new temporary folder, and nothing is
+deleted. The list is not kept in the repo: its texts stop
 matching when the code changes.
 """
 
@@ -22,14 +23,25 @@ import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import psycopg
+
 REPO = Path(__file__).parents[1]
-# A test that fails for one of these says nothing: the code does not run.
-DOES_NOT_RUN = re.compile(r"SyntaxError|Undefined(Column|Table|Function|Object)|IndentationError|NameError|ImportError")
+# A test that fails for one of these says nothing: the code does not run. Postgres gives the class 42 to every error of
+# invalid SQL. A TypeError is not here: it can be the right way to notice a null.
+INVALID_SQL = [
+    name for name, error in vars(psycopg.errors).items() if str(getattr(error, "sqlstate", "")).startswith("42")
+]
+INVALID_PYTHON = ["SyntaxError", "IndentationError", "NameError", "ImportError", "ModuleNotFoundError"]
+DOES_NOT_RUN = re.compile(rf"\b({'|'.join([*INVALID_SQL, *INVALID_PYTHON, 'OperationalError'])})\b")
 
 
 def broken_text(repo: Path, mistake: dict) -> str:
     """The file with the mistake. Each text must appear once, or the mistake could be another one."""
-    text = (repo / mistake["file"]).read_text()
+    path = (repo / mistake["file"]).resolve()
+    # The course folder is a link in the copies: a mistake there would change the real file.
+    if not path.is_relative_to((repo / "solutions").resolve()):
+        raise SystemExit(f"{mistake['name']}: {mistake['file']} is not in solutions/")
+    text = path.read_text()
     for old, new in mistake["edits"]:
         if text.count(old) != 1:
             raise SystemExit(f"{mistake['name']}: this text appears {text.count(old)} times, and not once:\n{old}")

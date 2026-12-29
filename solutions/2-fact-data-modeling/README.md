@@ -29,8 +29,8 @@ Each one is in the file with its name, and its load in `load_*.sql`. `backfill_*
   `game_details` has 289 players of a game with two rows. Seven of those contradict each other: the row that stays was
   chosen by hand, and a new contradiction makes the load fail. Only one of the seven is proven, by the totals of `games`.
 - **The question decides the filter.** 1,524 of the 8,415 events have no user. They say nothing about which days a user
-  came, so the table of users leaves them out. They are activity of the host, so the tables of hosts count them: without them, one
-  host would lose two days.
+  came, so the table of users leaves them out. They are activity of the host, so the tables of hosts count them: without
+  them, one host would lose two days.
 - **An active user is not lost for lack of a device.** 32 events have a user and no device. They go under the browser
   `unknown`: an inner join with `devices` would lose 4 users.
 - **A load fails without its data.** An empty day, a device that is not in `devices` or a missing previous snapshot would
