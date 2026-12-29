@@ -44,30 +44,32 @@ def test_a_match_without_players_counts(spark: SparkSession, matches: DataFrame,
     )
 
 
-def test_a_match_counts_once_for_its_map(spark: SparkSession, players: DataFrame) -> None:
-    expected = [("arena", 4, 2, 2.0), ("raid", 3, 1, 3.0)]  # arena wins in total, and raid per match
-    schema = "mapid string, killing_sprees bigint, matches bigint, sprees_per_match double"
+def test_the_rate_is_per_player_and_match(spark: SparkSession, players: DataFrame) -> None:
+    expected = [("arena", 4, 4 / 3), ("raid", 3, 1.5)]  # arena wins in total, and raid for each player
+    schema = "mapid string, killing_sprees bigint, sprees_per_player double"
     assertDataFrameEqual(sprees_by_map(players), spark.createDataFrame(expected, schema))
 
 
-def test_a_tie_does_not_leave_anyone_out(spark: SparkSession) -> None:
-    table = spark.createDataFrame([("a", 9), ("b", 9), ("c", 7), ("d", 7), ("e", 1)], "name string, plays int")
-    expected = [("a", 9, 1), ("b", 9, 1), ("c", 7, 3), ("d", 7, 3)]
-    assertDataFrameEqual(top(table, "plays"), spark.createDataFrame(expected, "name string, plays int, place int"))
+@pytest.mark.parametrize(
+    ("plays", "expected"),
+    [([9, 9, 7, 7, 1], [(9, 1), (9, 1), (7, 3), (7, 3)]), ([9, 8, 7, 1], [(9, 1), (8, 2), (7, 3)])],
+    ids=["with ties, more than three", "without them, three"],
+)
+def test_top_has_three_places(spark: SparkSession, plays: list[int], expected: list[tuple[int, int]]) -> None:
+    table = spark.createDataFrame([(value,) for value in plays], "plays int")
+    assertDataFrameEqual(top(table, "plays"), spark.createDataFrame(expected, "plays int, place int"))
 
 
 def test_each_question_reads_the_right_table(spark: SparkSession, players: DataFrame, matches: DataFrame) -> None:
-    maps = spark.createDataFrame([("arena", None), ("raid", None)], "mapid string, name string")
+    maps = spark.createDataFrame([("arena", "Breakout Arena")], "mapid string, name string")  # raid is missing
     first = {question: answer.first() for question, answer in answers(players, matches, maps).items()}
     assert first["Most kills per game"].player_gamertag == "bob"
     assert first[f"Most kills per game, with {MIN_GAMES} games or more"] is None
     assert first["Most played playlist"].playlist_id == "b"
-    assert (first["Most played map"].mapid, first["Most played map"].matches) == (
-        "raid",
-        3,
-    )  # not together, without a name
+    # A map that is not in maps stays, without a name.
+    assert (first["Most played map"].mapid, first["Most played map"].name) == ("raid", None)
     assert first["Map with the most Killing Spree medals"].mapid == "arena"
-    assert first["Map with the most Killing Spree medals per match"].mapid == "raid"
+    assert first["Map with the most Killing Spree medals per player and match"].mapid == "raid"
 
 
 def test_main_prints_every_answer(
@@ -78,5 +80,6 @@ def test_main_prints_every_answer(
     (tmp_path / "maps.csv").write_text("mapid,name\narena,Breakout Arena\nraid,\n")
     main(tmp_path, tmp_path)
     printed = capsys.readouterr().out
-    assert all(question in printed for question in answers(players, matches, matches))
+    maps = spark.createDataFrame([("arena", "Breakout Arena")], "mapid string, name string")
+    assert answers(players, matches, maps).keys() <= set(printed.splitlines())
     assert "Breakout Arena" in printed

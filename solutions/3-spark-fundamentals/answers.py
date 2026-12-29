@@ -2,7 +2,8 @@
 
 Usage: mise exec -- uv run python solutions/3-spark-fundamentals/answers.py OUT
 
-OUT is the folder that player_matches.py wrote. It prints the first three places, and more if there is a tie.
+OUT is the folder of player_matches.py, from a run that finished: after a failed one, it can mix old and new tables.
+It prints the first three places, and more if there is a tie.
 """
 
 import sys
@@ -32,22 +33,20 @@ def most_played(matches: DataFrame, column: str) -> DataFrame:
 
 
 def sprees_by_map(players: DataFrame) -> DataFrame:
-    """One row per map. The total favors the map that is played most, so it also has the medals of each match."""
-    return (
-        players.groupBy("mapid")
-        .agg(F.sum("killing_sprees").alias("killing_sprees"), F.count_distinct("match_id").alias("matches"))
-        .withColumn("sprees_per_match", F.col("killing_sprees") / F.col("matches"))
+    """One row per map. The total favors the map that is played most, so it also has the medals per player and match."""
+    return players.groupBy("mapid").agg(
+        F.sum("killing_sprees").alias("killing_sprees"), F.avg("killing_sprees").alias("sprees_per_player")
     )
 
 
 def top(table: DataFrame, metric: str) -> DataFrame:
-    """The first three places. With a tie, all of the tied: a limit would leave out any of them."""
+    """The first three places. With a tie, all of the tied: a limit would leave some of them out, by chance."""
     place = F.rank().over(Window.orderBy(F.desc(metric)))
     return table.withColumn("place", place).filter("place <= 3").orderBy("place")
 
 
 def answers(players: DataFrame, matches: DataFrame, maps: DataFrame) -> dict[str, DataFrame]:
-    # By mapid, and the name later: three maps have no name, and by name they would be only one.
+    # By mapid, and the name later: some maps have no name, and by name they would be only one.
     sprees = sprees_by_map(players).join(maps, "mapid", "left")
     return {
         "Most kills per game": top(kills_per_game(players, min_games=1), "kills_per_game"),
@@ -57,7 +56,7 @@ def answers(players: DataFrame, matches: DataFrame, maps: DataFrame) -> dict[str
         "Most played playlist": top(most_played(matches, "playlist_id"), "matches"),
         "Most played map": top(most_played(matches, "mapid").join(maps, "mapid", "left"), "matches"),
         "Map with the most Killing Spree medals": top(sprees, "killing_sprees"),
-        "Map with the most Killing Spree medals per match": top(sprees, "sprees_per_match"),
+        "Map with the most Killing Spree medals per player and match": top(sprees, "sprees_per_player"),
     }
 
 
