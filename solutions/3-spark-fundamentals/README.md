@@ -72,6 +72,32 @@ Nine more maps, with 2,669 matches, have no players in the data: their medals ar
 **Playlists and maps are counted in `matches`.** The join loses 4,975 matches without players, and with it Alpine would take
 the second place of Empire.
 
+## The size on disk
+
+A Parquet file keeps each column apart, and writes a value that repeats in consecutive rows only once, with its count. So
+the same rows can take less space in another order. `sizes.py OUT` measures it, in KB:
+
+| Order inside each file | 16 files | 1 file |
+|---|---|---|
+| None, at random | 3,214 | 2,824 |
+| Match, as the join leaves them | 2,965 | 2,525 |
+| Player | 3,081 | 2,504 |
+| Playlist, map, match | 2,870 | 2,454 |
+| **Map, playlist, match** | **2,866** | **2,425** |
+| Map, playlist, player | 2,932 | 2,428 |
+
+- **The hint of the homework is right, and here it saves 3 %.** By map and playlist, their three columns take 79 % less,
+  but they were only 5 % of the table. The match and the player take 84 %, and they have too many different values.
+- **Look first at which column takes the space,** and then choose the order. Keep `match_id` after the other two: with the
+  player in its place, the rows of a match separate, and its id takes more.
+- **Fewer files save more than the order:** 15 %, from 16 files to 1. Each file repeats its own list of values, and 185 KB
+  is too small for a file.
+- **`sortWithinPartitions` orders each file, and `sort` the whole table,** so it moves the rows between files. Ordering
+  everything by player takes 5,975 KB, twice as much: the rows of a match end in many files, and each one repeats its id.
+
+**The job does not change:** 0.5 MB less does not pay for one more step. In a table of terabytes that is read every day,
+even 3 % can.
+
 ## Errors of the course
 
 What to correct before using a file. The paths start at the folder of the module in the course.
