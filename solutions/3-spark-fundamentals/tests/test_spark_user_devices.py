@@ -38,13 +38,15 @@ def test_each_day_adds_to_the_day_before_and_a_rerun_replaces_only_its_snapshot(
 ) -> None:
     events.write.parquet(str(tmp_path / "events"))
     devices.write.parquet(str(tmp_path / "devices"))
+    table = tmp_path / "user_devices_cumulated"
+    table.mkdir()  # what a first load that fails leaves
     for day in (JAN_1, JAN_2, JAN_3):
         main(tmp_path, tmp_path, day)
-    table = tmp_path / "user_devices_cumulated"
-    # The snapshot of the last day has now a wrong row.
+    # The first snapshot and the last one have now a wrong row.
     wrong = spark.createDataFrame([(BOB, "Opera", [JAN_3])], SCHEMA.removesuffix(", snapshot_date date"))
-    wrong.write.mode("append").parquet(str(table / "snapshot_date=2023-01-03"))
-    main(tmp_path, tmp_path, JAN_3)
+    for day in (JAN_1, JAN_3):
+        wrong.write.mode("append").parquet(str(table / f"snapshot_date={day}"))
+        main(tmp_path, tmp_path, day)
     expected = [
         (ANN, "Chrome", [JAN_1], JAN_1),
         (ANN, "Chrome", [JAN_1], JAN_2),
@@ -78,6 +80,18 @@ def test_a_day_without_events_fails_except_the_known_one(
         user_devices_cumulated(spark, day_before(JAN_3), events, devices, date(2023, 1, 4))
     known = user_devices_cumulated(spark, day_before(date(2023, 1, 19)), events, devices, date(2023, 1, 20))
     assertDataFrameEqual(known, day_before(date(2023, 1, 20)))
+    # If its events arrive some day, they count.
+    late = spark.createDataFrame([(ANN, CHROME, "2023-01-20 10:00:00.000000")], EVENTS)
+    known = user_devices_cumulated(spark, day_before(date(2023, 1, 19)), late, devices, date(2023, 1, 20))
+    expected = [(ANN, "Chrome", [JAN_1, date(2023, 1, 20)], date(2023, 1, 20))]
+    assertDataFrameEqual(known, spark.createDataFrame(expected, SCHEMA))
+
+
+def test_a_snapshot_without_rows_fails(spark: SparkSession, events: DataFrame, devices: DataFrame) -> None:
+    with pytest.raises(ValueError, match="user_devices_cumulated: 0 rows"):
+        user_devices_cumulated(
+            spark, spark.createDataFrame([], SCHEMA), events.filter("user_id IS NULL"), devices, JAN_2
+        )
 
 
 def test_a_device_that_is_not_in_devices_fails(spark: SparkSession, events: DataFrame, devices: DataFrame) -> None:

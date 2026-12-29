@@ -13,6 +13,9 @@ from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 from snapshots import check_constraints, replace_snapshot
 
+# In Postgres, the type of the column refuses any other.
+CLASSES = ["bad", "average", "good", "star"]
+
 # The same steps as in Postgres: mark the years that change, count the changes so far, and make a row of each period.
 QUERY = """
 WITH changes AS (
@@ -54,6 +57,8 @@ def actors_history_scd(spark: SparkSession, actors: DataFrame, year: int) -> Dat
         raise ValueError(f"actors has no rows for year {year}")
     used = actors.select("actorid", "actor", "quality_class", "is_active", "current_year")
     check_constraints(used, "actors", ["actorid", "current_year"])
+    if not used.filter(~F.col("quality_class").isin(CLASSES)).isEmpty():
+        raise ValueError(f"actors has a quality_class that is not in {CLASSES}")
     return spark.sql(QUERY, args={"year": year}, actors=used)
 
 

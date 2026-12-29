@@ -66,8 +66,9 @@ def test_a_year_without_rows_fails(spark: SparkSession, actors: DataFrame) -> No
         ("1", "bad", "8 rows, 7 different keys and 8 rows without nulls"),
         (None, "bad", "8 rows, 7 different keys and 7 rows without nulls"),
         ("3", None, "8 rows, 8 different keys and 7 rows without nulls"),
+        ("3", "Good", "actors has a quality_class that is not in"),
     ],
-    ids=["repeated key", "null key", "null class"],
+    ids=["repeated key", "null key", "null class", "unknown class"],
 )
 def test_what_postgres_refused_fails(
     spark: SparkSession, actors: DataFrame, actorid: str | None, quality_class: str | None, message: str

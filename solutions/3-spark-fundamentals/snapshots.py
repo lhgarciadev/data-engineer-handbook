@@ -7,10 +7,10 @@ from pyspark.sql import functions as F
 
 
 def check_constraints(table: DataFrame, name: str, key: list[str]) -> None:
-    """The primary key, and NOT NULL in every column."""
+    """The primary key, and NOT NULL in every column. It needs rows: without them, the old snapshot would stay."""
     rows, keys = table.agg(F.count("*"), F.count_distinct(*key)).collect()[0]
     complete = table.dropna().count()
-    if not rows == keys == complete:
+    if not rows == keys == complete > 0:
         raise ValueError(f"{name}: {rows} rows, {keys} different keys and {complete} rows without nulls")
 
 

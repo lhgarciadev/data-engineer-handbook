@@ -112,14 +112,15 @@ Two loads of modules 1 and 2, with the same SQL and the tables as Parquet. Each 
 
 `tests/test_same_as_postgres.py` runs the SQL in Postgres and the job in Spark, and compares every row.
 
-**The query is the easy part.** Spark took it almost as it was: only the empty list, `ARRAY[]::date[]`, is written in
+**The query is the easy part.** Spark took it almost as it was: only the lists, such as `ARRAY[]::date[]`, are written in
 another way. What was lost, without an error, is what Postgres did around it:
 
 | In Postgres | In Spark |
 |---|---|
 | The primary key and `NOT NULL` refuse a wrong row | Nothing refuses it: `check_constraints` counts before writing |
-| `DELETE` and `INSERT` in a transaction replace a snapshot | `overwrite` deletes all the snapshots, unless `partitionOverwriteMode` is `dynamic` |
-| `numeric` keeps ids up to 2^64 | `decimal(20,0)` does too. They do not fit in a `bigint`, and a `double` mixes two users |
+| The type of `quality_class` accepts four values | It is a text and accepts any: the job checks it |
+| `DELETE` and `INSERT` in a transaction replace a snapshot | `overwrite` deletes all the snapshots, unless `partitionOverwriteMode` is `dynamic`. And then, a result without rows leaves the old ones: the job fails |
+| `numeric` keeps ids up to 2^64 | `decimal(20,0)` does too. They do not fit in a `bigint`, and a `double` can mix two users |
 | `7 / 2` is 3 | It is 3.5. These two queries do not divide |
 | Loading an old day again rebuilds the later ones | The job loads one day: run the later ones again, in order |
 

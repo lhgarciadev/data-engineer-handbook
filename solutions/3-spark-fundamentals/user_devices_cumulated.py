@@ -20,7 +20,7 @@ SCHEMA = "user_id decimal(20,0), browser_type string, device_activity_datelist a
 # Nothing was recorded on this day, and it will not arrive.
 KNOWN_EMPTY = date(2023, 1, 20)
 
-# The query of Postgres. Only the empty list is written in another way.
+# The query of Postgres. Only the lists are written in another way.
 QUERY = """
 WITH today AS (
     SELECT DISTINCT
@@ -66,7 +66,8 @@ def main(source: Path, out: Path, day: date) -> None:
     spark = SparkSession.builder.getOrCreate()
     events, devices = (spark.read.parquet(str(source / name)) for name in ("events", "devices"))
     table = out / "user_devices_cumulated"
-    loaded = spark.read.parquet(str(table)) if table.exists() else spark.createDataFrame([], SCHEMA)
+    # With its schema, because a first load that fails leaves the folder empty, and the rerun could not read it.
+    loaded = spark.read.schema(SCHEMA).parquet(str(table)) if table.exists() else spark.createDataFrame([], SCHEMA)
     replace_snapshot(user_devices_cumulated(spark, loaded, events, devices, day), table, "snapshot_date")
 
 
