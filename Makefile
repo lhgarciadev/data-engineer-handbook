@@ -2,8 +2,9 @@
 MODULE := intermediate-bootcamp/materials/1-dimensional-data-modeling
 COMPOSE := docker compose --project-directory $(MODULE) -f $(MODULE)/docker-compose.yml
 UV := uv run --locked
+SPARK := solutions/3-spark-fundamentals
 
-.PHONY: help setup db check break format lint lint-python lint-sql test secrets shell
+.PHONY: help setup db check break format lint lint-python lint-sql test test-postgres test-spark secrets shell
 
 help: ## List the commands
 	@grep -hE '^[a-z]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 14
@@ -25,7 +26,7 @@ check: ## Run every gate, in parallel
 	@$(MAKE) --no-print-directory -j4 --output-sync=target lint test secrets shell
 
 break: db ## Break the code on purpose, with LIST=file, to see if the tests notice
-	$(UV) python solutions/break_on_purpose.py $(LIST)
+	mise exec -- $(UV) python solutions/break_on_purpose.py $(LIST)
 
 format: ## Format the SQL and the Python
 	$(UV) ruff format solutions
@@ -41,8 +42,14 @@ lint-python:
 lint-sql:
 	$(UV) sqlfluff lint solutions
 
-test: db
-	$(UV) pytest -q
+test: test-postgres test-spark
+
+test-postgres: db
+	$(UV) pytest -q --ignore=$(SPARK)
+
+# With mise, which gives Java to Spark.
+test-spark:
+	mise exec -- $(UV) pytest -q $(SPARK)
 
 # Only this fork's own commits: the course's history is not ours to fix.
 secrets:

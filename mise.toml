@@ -1,4 +1,5 @@
 # Versions of the tools that no package manager fixes. Install them with `mise install`.
 [tools]
+java = "temurin-21.0.13.1+2.0.LTS" # for PySpark 4.3, which runs on 17, 21 or 25
 betterleaks = "2.0.3" # version 2 changed its commands: read its notes before moving to another major
 shellcheck = "0.12.0"
