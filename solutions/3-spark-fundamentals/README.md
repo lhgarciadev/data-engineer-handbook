@@ -72,6 +72,37 @@ Nine more maps, with 2,669 matches, have no players in the data: their medals ar
 **Playlists and maps are counted in `matches`.** The join loses 4,975 matches without players, and with it Alpine would take
 the second place of Empire.
 
+## The size on disk
+
+A Parquet file keeps each column apart. It writes each different value once, in a list called **dictionary**, and in the
+rows only its number. When a number repeats in consecutive rows, it is written once, with its count: that is the part that
+the order changes. `sizes.py OUT` measures it, in KB:
+
+| Order inside each file | 16 files | 1 file |
+|---|---|---|
+| None, at random | 3,214 | 2,824 |
+| Match, as the join leaves them | 2,965 | 2,525 |
+| Player | 3,081 | 2,504 |
+| Playlist, map, match | 2,870 | 2,454 |
+| Map, playlist, match | 2,866 | 2,425 |
+| Map, playlist, player | 2,932 | 2,428 |
+| **Map, playlist, Killing Sprees, kills, medals** | **2,833** | **2,297** |
+
+- **The hint of the homework is right: first the columns with few different values.** But against the order of the join it
+  saves only 4 %, or 9 % in one file. By map and playlist, their three columns take 78 % less, and they were 5 % of the
+  table. The match and the player take 84 %, most of it in their dictionaries, which no order inside a file changes.
+- **Look first at which column takes the space,** and then choose the order.
+- **Fewer files save more than the order:** from 16 to 1, 15 % with the order of the join. Each file repeats its
+  dictionaries, and 185 KB is too small for a file.
+- **`sortWithinPartitions` orders each file, and `sort` the whole table,** so it moves the rows between files. Ordering
+  everything by player takes about 6,000 KB, twice as much: the rows of a match end in many files, and each one repeats
+  its id.
+
+It is the best of 21 orders tried, or 5 KB from the best in one file: not all the possible ones.
+
+**The job does not change:** at most 0.67 MB less does not pay for one more step. In a table of terabytes that is read
+every day, even 4 % can.
+
 ## Errors of the course
 
 What to correct before using a file. The paths start at the folder of the module in the course.
