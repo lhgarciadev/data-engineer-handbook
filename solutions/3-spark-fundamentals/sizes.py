@@ -14,12 +14,13 @@ from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 ORDERS = [
-    "rand(1)",  # no order: what the others are compared with
+    "rand(1)",  # no order
     "match_id",  # how player_matches.py leaves them, because of its joins
     "player_gamertag",
     "playlist_id, mapid, match_id",
     "mapid, playlist_id, match_id",
     "mapid, playlist_id, player_gamertag",
+    "mapid, playlist_id, killing_sprees, kills, medals",  # from few different values to many
 ]
 
 
@@ -37,7 +38,7 @@ def main(out: Path) -> None:
         for files in (BUCKETS, 1):
             for number, order in enumerate(ORDERS):
                 kilobytes = size(players, files, order, Path(folder) / f"{files}-{number}") / 1000
-                print(f"{files:2} files, by {order:36} {kilobytes:6,.0f} KB")
+                print(f"files: {files:2}, order: {order:50} {kilobytes:6,.0f} KB")
 
 
 if __name__ == "__main__":

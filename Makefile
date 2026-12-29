@@ -50,7 +50,8 @@ test: test-postgres test-spark
 test-postgres: db
 	$(UV) pytest -q --ignore=$(SPARK)
 
-# With mise, which gives Java to Spark.
+# With mise, which gives Java to Spark. In two processes, each with its own Spark, to finish sooner: loadfile keeps the
+# tests of a file together.
 test-spark:
 	mise exec -- $(UV) pytest -q -n 2 --dist loadfile --cov=$(SPARK) --cov-fail-under=80 $(SPARK)
 
