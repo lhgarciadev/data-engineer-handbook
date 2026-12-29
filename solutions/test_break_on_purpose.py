@@ -50,6 +50,14 @@ def test_every_mistake_caught_is_a_success(repo: Path) -> None:
     assert main(mistakes(repo, ("sum(", "max(")), repo) == 0
 
 
+def test_the_first_failure_is_enough(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    other = "\n\ndef test_limit():\n    assert total([1]) == 1, undefined\n"
+    (repo / "solutions/test_total.py").write_text(TEST.format(expected=3) + other)
+    # The first test fails for the wrong total. The second one would fail for a name that does not exist.
+    assert main(mistakes(repo, ("sum(v for v", "sum(v + 1 for v")), repo) == 0
+    assert capsys.readouterr().out.startswith("caught")
+
+
 def test_it_stops_if_the_tests_already_fail(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     (repo / "solutions/test_total.py").write_text(TEST.format(expected=4))
     assert main(mistakes(repo, ("sum(", "max(")), repo) == 2

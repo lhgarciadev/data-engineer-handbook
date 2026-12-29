@@ -36,6 +36,8 @@ line-length = 120
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "C90"]
+# Long lines: the formatter already splits the code, and what is left is mostly comments and texts.
+ignore = ["E501"]
 
 [tool.sqlfluff.core]
 dialect = "postgres"

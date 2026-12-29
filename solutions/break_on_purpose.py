@@ -10,8 +10,10 @@ Usage: make break LIST=mistakes.toml
     edits = [['''the text to replace, which appears once''', '''the mistake''']]
 
 DOES NOT RUN proves nothing: correct the mistake and try again. The copies go to a new temporary folder, and nothing is
-deleted. The list is not kept in the repo: its texts stop
-matching when the code changes.
+deleted. The list is not kept in the repo: its texts stop matching when the code changes.
+
+Run one list at a time. It already tests four copies at once, and with Spark, eight were too many: the computer refused to
+start more processes, and the run never ended.
 """
 
 import re
@@ -59,7 +61,8 @@ def run_tests(repo: Path, tests: str, copy: Path, file: str = "", text: str = ""
     (copy / "intermediate-bootcamp").symlink_to(repo / "intermediate-bootcamp")
     if file:
         (copy / file).write_text(text)
-    command = [sys.executable, "-m", "pytest", "-q", "--tb=line", "-p", "no:cacheprovider", tests]
+    # -x: one failed test is enough to notice a mistake.
+    command = [sys.executable, "-m", "pytest", "-q", "-x", "--tb=line", "-p", "no:cacheprovider", tests]
     result = subprocess.run(command, cwd=copy, capture_output=True, text=True)
     return result.returncode, result.stdout + result.stderr
 
