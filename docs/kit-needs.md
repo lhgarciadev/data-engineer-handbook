@@ -9,7 +9,7 @@ confirm it when the module starts.
 
 | Module | What it brings | Add to this repo | What it can teach the kit |
 |---|---|---|---|
-| 1. Dimensional modeling, done | SQL on Postgres: cumulative tables, SCD type 2, graph | Nothing was missing | How to check and test SQL on Postgres. The kit has it as a proposal |
+| 1. Dimensional modeling, done | SQL on Postgres: cumulative tables, SCD type 2, graph | Nothing was missing | How to check and test SQL on Postgres. The kit decided against a template: other projects test their SQL in other ways. The one of this repo stays here |
 | 2. Fact modeling, done | SQL on Postgres: deduplication, date lists as bits, monthly arrays loaded day by day | `load_once` moved to `solutions/conftest.py`, to share it. Nothing else was missing | The same rules served: grain, safe rerun, late day. Three new ones were needed, in `CODING_STANDARDS.md` |
 | 3. Spark, done | PySpark jobs, joins with buckets, tests with invented data, and two SQL queries moved to Spark | Java in `mise.toml`, and for the Python, types with mypy, coverage of 80 % and complexity with Ruff: enough for these jobs, so `quality-check` was not added | The Spark skill served for its first question, if one machine is enough: here it is. How to move a query to another engine: the kit has it as a proposal |
 | 4. Flink | A streaming job with sessions by IP address and host, and a `.env` | `data-engineering`, because it joins several components; `security-and-hardening`, for credentials and IP addresses | The kit has nothing for streaming: late events, state, restarts |
