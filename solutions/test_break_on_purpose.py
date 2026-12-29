@@ -50,6 +50,23 @@ def test_every_mistake_caught_is_a_success(repo: Path) -> None:
     assert main(mistakes(repo, ("sum(", "max(")), repo) == 0
 
 
+def test_the_first_failure_is_enough(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    other = "\n\ndef test_limit():\n    assert total([1]) == 1, undefined\n"
+    (repo / "solutions/test_total.py").write_text(TEST.format(expected=3) + other)
+    # The first test fails for the wrong total. The second one would fail for a name that does not exist.
+    assert main(mistakes(repo, ("sum(v for v", "sum(v + 1 for v")), repo) == 0
+    assert capsys.readouterr().out.startswith("caught")
+
+
+def test_a_file_that_cannot_be_imported_does_not_run(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # With a folder: with only one file, pytest already gives another code.
+    (repo / "solutions/test_total_again.py").write_text(TEST.format(expected=3))
+    plan = mistakes(repo, ("LIMIT = 9", "LIMIT = 9 / 0"))
+    plan.write_text(plan.read_text().replace("solutions/test_total.py", "solutions"))
+    assert main(plan, repo) == 1
+    assert capsys.readouterr().out.startswith("DOES NOT RUN")
+
+
 def test_it_stops_if_the_tests_already_fail(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     (repo / "solutions/test_total.py").write_text(TEST.format(expected=4))
     assert main(mistakes(repo, ("sum(", "max(")), repo) == 2

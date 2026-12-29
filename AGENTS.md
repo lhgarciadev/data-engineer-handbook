@@ -53,8 +53,7 @@ survive goes in a `.sql` file.
 
 1. **One step of the module, one branch, one PR.** The course is the spec, so there is no `/to-spec` or `/to-tickets`.
 2. **Read `CODING_STANDARDS.md` before writing a table, a load, a test or a conclusion,** in each step. The review
-   checks the change against it. The rule broken most: **a null never becomes a real value,** neither in an `ELSE` nor
-   in a `COALESCE`.
+   checks the change against it.
 3. **Break the code on purpose before the review,** with `make break LIST=file`. Every mistake must be caught, or the PR
    says why it does not change the result. The format of the list is at the top of `solutions/break_on_purpose.py`.
 4. **Run the final query on the real data too,** and say in the PR what was checked and how many rows were wrong.

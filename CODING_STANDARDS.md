@@ -22,7 +22,9 @@ it in the review. Format and lint are not here: `make check` has them.
 
 ## Tests
 
-- **Every table has tests** for duplicates, nulls and a safe rerun.
+- **Every table has tests** for duplicates and a safe rerun, and for each of its sources: one without rows, and one with a
+  null in each column that the code reads, if the column accepts them. `make break` breaks the code that exists: it does not show a check that is
+  missing.
 - **The test of a rerun first changes the loaded table and adds a row that is not in the source.** Over an untouched
   table, a wrong load passes.
 - **A test can tell the right logic from the simple mistake:** at least one case gives a different result with each.

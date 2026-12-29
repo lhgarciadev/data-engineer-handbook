@@ -10,8 +10,12 @@ Usage: make break LIST=mistakes.toml
     edits = [['''the text to replace, which appears once''', '''the mistake''']]
 
 DOES NOT RUN proves nothing: correct the mistake and try again. The copies go to a new temporary folder, and nothing is
-deleted. The list is not kept in the repo: its texts stop
-matching when the code changes.
+deleted. The list is not kept in the repo: its texts stop matching when the code changes.
+
+Each copy stops at its first failure, so a later error is not seen.
+
+Run one list at a time. It already tests four copies at once, and with Spark, eight were too many: the computer refused
+to start more processes, and the run never ended.
 """
 
 import re
@@ -59,7 +63,8 @@ def run_tests(repo: Path, tests: str, copy: Path, file: str = "", text: str = ""
     (copy / "intermediate-bootcamp").symlink_to(repo / "intermediate-bootcamp")
     if file:
         (copy / file).write_text(text)
-    command = [sys.executable, "-m", "pytest", "-q", "--tb=line", "-p", "no:cacheprovider", tests]
+    # -x: one failed test is enough to notice a mistake.
+    command = [sys.executable, "-m", "pytest", "-q", "-x", "--tb=line", "-p", "no:cacheprovider", tests]
     result = subprocess.run(command, cwd=copy, capture_output=True, text=True)
     return result.returncode, result.stdout + result.stderr
 
@@ -81,8 +86,10 @@ def main(mistakes_file: Path, repo: Path = REPO) -> int:
         code, output = run_tests(repo, plan["tests"], work / str(number), mistake["file"], texts[number])
         if code == 0:
             return "MISSED"
-        # 1 is a failed test. Any other code is pytest itself, which could not run them.
-        return "DOES NOT RUN" if code != 1 or DOES_NOT_RUN.search(output) else "caught"
+        # 1 is a failed test. Any other code is pytest itself, which could not run them. With -x and several files, it also
+        # gives 1 when it cannot import one.
+        invalid = code != 1 or "ERROR collecting" in output or DOES_NOT_RUN.search(output)
+        return "DOES NOT RUN" if invalid else "caught"
 
     with ThreadPoolExecutor(4) as pool:
         results = list(pool.map(result_of, range(len(texts))))
