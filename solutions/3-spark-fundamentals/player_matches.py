@@ -46,7 +46,7 @@ def configure(spark: SparkSession) -> None:
 
 
 def read_source(spark: SparkSession, data: Path, name: str) -> DataFrame:
-    """The columns that are used, with their types. It fails without rows, or with a key repeated or null."""
+    """The columns that are used, with their types. It fails without rows, with a repeated key or with a null in it."""
     text = spark.read.csv(str(data / f"{name}.csv"), header=True)
     # A cast fails with a value that is not a number. Reading with a schema would make it a null, without an error.
     # Without cache, although it is read several times: in the same session, a rerun would get the rows of the old file.
@@ -55,6 +55,12 @@ def read_source(spark: SparkSession, data: Path, name: str) -> DataFrame:
     rows, keys = source.agg(F.count("*"), F.count_distinct(*KEYS[name])).collect()[0]
     if not rows == keys > 0:
         raise ValueError(f"{name}: {rows} rows and {keys} different keys")
+    # Without this, a player whose medals are not known would have a zero. It also makes a value that is not a number
+    # fail here, and not when some tables are already replaced.
+    numbers = [column for column, kind in source.dtypes if kind == "int"]
+    unknown = rows - source.dropna(subset=numbers or KEYS[name]).count()
+    if unknown > 0:
+        raise ValueError(f"{name}: {unknown} rows with a null in {numbers}")
     return source
 
 
@@ -113,7 +119,7 @@ def player_matches(sources: dict[str, DataFrame]) -> DataFrame:
 
 
 def main(out: Path, data: Path = DATA) -> None:
-    spark = SparkSession.builder.appName("player_matches").getOrCreate()
+    spark = SparkSession.builder.config("spark.sql.warehouse.dir", str(out)).getOrCreate()
     configure(spark)
     result = player_matches(load_sources(spark, data, out))
     result.write.mode("overwrite").parquet(str(out / "player_matches"))

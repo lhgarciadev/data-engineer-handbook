@@ -12,7 +12,7 @@ def data() -> Path:
 
 
 @pytest.fixture(scope="session")
-def spark() -> Iterator[SparkSession]:
+def spark(tmp_path_factory: pytest.TempPathFactory) -> Iterator[SparkSession]:
     """One session for every test, because starting it takes longer than most of them."""
     with pytest.MonkeyPatch.context() as patch:
         # Spark and Python take the zone of the computer: the same visit could fall on another day in another one.
@@ -23,6 +23,8 @@ def spark() -> Iterator[SparkSession]:
             SparkSession.builder.master("local[4]")
             # By default there are 200, made for a cluster: with little data, most of them are empty.
             .config("spark.sql.shuffle.partitions", "4")
+            # By default, Spark creates its folder of tables where the tests run.
+            .config("spark.sql.warehouse.dir", str(tmp_path_factory.mktemp("warehouse")))
             .config("spark.ui.enabled", "false")
             .getOrCreate()
         )

@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -6,6 +7,7 @@ from pyspark.errors import NumberFormatException
 from pyspark.sql import SparkSession
 from pyspark.testing import assertDataFrameEqual
 
+SETTINGS = ["spark.sql.autoBroadcastJoinThreshold", "spark.sql.requireAllClusterKeysForCoPartition"]
 HEADERS = {
     "matches": "match_id,mapid,playlist_id",
     "match_details": "match_id,player_gamertag,player_total_kills",
@@ -47,9 +49,11 @@ def write(folder: Path, **changes: list[str]) -> Path:
 
 
 @pytest.fixture
-def session(spark: SparkSession) -> SparkSession:
+def session(spark: SparkSession) -> Iterator[SparkSession]:
     configure(spark)
-    return spark
+    yield spark
+    for setting in SETTINGS:
+        spark.conf.unset(setting)
 
 
 def test_each_player_of_a_match_has_one_row_and_the_big_tables_do_not_move(
@@ -62,13 +66,17 @@ def test_each_player_of_a_match_has_one_row_and_the_big_tables_do_not_move(
     assertDataFrameEqual(result, session.createDataFrame(EXPECTED, RESULT))
 
 
-def test_a_rerun_replaces_everything(session: SparkSession, tmp_path: Path) -> None:
+def test_a_rerun_replaces_everything(spark: SparkSession, tmp_path: Path) -> None:
     data, out = write(tmp_path / "data"), tmp_path / "out"
     main(out, data)
+    assert [spark.conf.get(setting) for setting in SETTINGS] == [
+        "-1",
+        "false",
+    ]  # main does not leave them to the caller
     write(data, match_details=["m1,ann,11", "m2,ann,7"])  # one corrected, and bob is gone
     main(out, data)
     corrected = [EXPECTED[0][:5] + (11, 8, 2), *EXPECTED[2:]]
-    assertDataFrameEqual(session.read.parquet(str(out / "player_matches")), session.createDataFrame(corrected, RESULT))
+    assertDataFrameEqual(spark.read.parquet(str(out / "player_matches")), spark.createDataFrame(corrected, RESULT))
 
 
 @pytest.mark.parametrize(
@@ -77,6 +85,8 @@ def test_a_rerun_replaces_everything(session: SparkSession, tmp_path: Path) -> N
         ({"match_details": []}, "match_details: 0 rows"),
         ({"matches": [*ROWS["matches"], "m1,arena,social"]}, "matches: 4 rows and 3"),
         ({"match_details": ["m1,ann,10", ",bob,4"]}, "match_details: 2 rows and 1"),
+        ({"match_details": ["m1,ann,10", "m1,bob,"]}, "match_details: 1 rows with a null"),
+        ({"medals_matches_players": ["m1,ann,spree,"]}, "medals_matches_players: 1 rows with a null"),
         ({"match_details": ["m1,ann,10", "m9,bob,4"]}, "match_details: 1 rows have a match_id"),
         ({"medals": ["spree,Killing Spree", "secret,"]}, "medals_matches_players: 2 rows have a medal_id"),
         ({"maps": ["arena,Breakout Arena"]}, "matches: 1 rows have a mapid"),
@@ -94,3 +104,4 @@ def test_kills_that_are_not_a_number_fail(session: SparkSession, tmp_path: Path)
     data = write(tmp_path / "data", match_details=["m1,ann,ten"])
     with pytest.raises(NumberFormatException):
         load_sources(session, data, tmp_path / "out")
+    assert not (tmp_path / "out").exists()  # it failed before replacing any table

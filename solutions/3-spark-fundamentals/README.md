@@ -23,16 +23,19 @@ the big one stays where it is. **Buckets** write the big tables already split by
 - **The medals are added before the join.** After it, each medal would repeat the kills of its player.
 - **It keeps the players of both sides.** 743 players of a match, only 5 different people, have medals and are not in
   `match_details`: their kills are a null, because they are not known. Without medals, a player has a zero.
-- **It fails if a source is empty, repeats a key or refers to a row that does not exist.** Spark has no keys, and an inner
-  join would lose those rows without an error.
+- **It fails if a source is empty, repeats a key, misses a number or refers to a row that does not exist.** Spark has no
+  keys, and an inner join would lose those rows without an error.
 - **Buckets by match need a setting to join by match and player,** `requireAllClusterKeysForCoPartition`. With its default
   value, Spark moves the rows again.
 - **One shuffle stays,** after the full join. Avoiding it makes the code longer to save less than 0.1 seconds.
 
-**When not to use this:** the three files are 76 MB, so one process without Spark is enough. On one computer, buckets do
-not pay either: writing them takes 1 second more, and each join saves 0.14, from 0.85 to 0.71. They are worth it when
-tables that do not fit in one machine are joined many times by the same key. The broadcast does pay here: joining the
-medals takes half the time. It needs one side small enough to fit in the memory of each process.
+- **Group by `mapid`, and not by `map`.** Two maps have no name, and they would be only one.
+
+**When not to use this:** the three files are 76 MB, so one process without Spark is enough. With Spark, the broadcast pays
+from the first join: joining the medals takes half the time. It needs one side small enough to fit in the memory of each
+process. Buckets pay from the second one: writing them takes 1 second more, and the join goes from 1.13 to 0.37. Most of
+that comes from the 200 parts in which Spark splits a shuffle by default, too many here: with 16, it goes from 0.50 to
+0.33. They are meant for tables that do not fit in one machine and are joined many times by the same key.
 
 ## Errors of the course
 
